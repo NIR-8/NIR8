@@ -1,0 +1,12 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VAULT Autofill — Privacy Policy</title>
+<style>body{font:16px/1.6 system-ui,sans-serif;max-width:680px;margin:40px auto;padding:0 18px;color:#15151f}h1{font-size:26px}h2{font-size:18px;margin-top:28px}</style></head><body>
+<h1>VAULT Autofill — Privacy Policy</h1><p>Publisher: NIR8. Last updated: 24 November 2026.</p>
+<h2>What the extension does</h2><p>VAULT Autofill fills and saves website logins using your own VAULT account. It is a companion to the VAULT web app.</p>
+<h2>Data it handles</h2><ul>
+<li><b>Your VAULT entries</b> (site names, usernames, passwords, links) are stored encrypted in your VAULT database with AES-256-GCM. They are decrypted only on your device, using a key derived from your master password.</li>
+<li><b>Your master password</b> is never sent anywhere and never stored. The derived key is kept in the browser's memory-only session storage and is erased when you lock the vault, when the idle timer ends, or when you close the browser.</li>
+<li><b>Login details on the page</b> are read only when you press “Save the login typed on this page”, shown to you for confirmation, and discarded if you cancel.</li>
+<li><b>Settings</b> (auto-lock time, autofill option, your last-used VAULT username) are stored locally in your browser.</li></ul>
+<h2>Where data goes</h2><p>The extension talks only to your VAULT database (Google Firestore) to read and write your encrypted entries. It has no analytics, no advertising, no tracking, and shares nothing with third parties. Nothing is added to the websites you visit, and the extension does not run on them until you ask. A login is filled only into a page whose address matches the link saved on that entry.</p>
+<h2>Permissions</h2><ul><li><b>activeTab + scripting</b>: lets the extension fill or read a login form on the page you are viewing, only at the moment you click it or press its shortcut. It has no access to any other site and no background access to pages.</li><li><b>storage</b>: settings and the in-memory session.</li><li><b>alarms</b>: auto-lock timer and clipboard-clear timer.</li><li><b>idle</b>: locks VAULT when the computer is locked.</li><li><b>offscreen</b>: clears a copied password from the clipboard after 30 seconds.</li></ul>
+<h2>Contact</h2><p>[your contact email]</p></body></html>
