@@ -113,6 +113,16 @@ main { padding:0 16px 40px; max-width:1180px; margin:0 auto; }
 .xrow input { margin-top:0; max-width:220px; } .xrow input.sm { max-width:110px; }
 .tgl-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:0 18px; }
 .tgl-grid .switch { margin:5px 0; font-size:14px; }
+
+/* batch list view */
+table.btable { border-collapse:collapse; width:100%; min-width:760px; }
+.btable th { text-align:left; font-size:11px; letter-spacing:.3px; text-transform:uppercase; color:var(--mut); padding:6px 6px; border-bottom:1px solid var(--line); }
+.btable td { padding:5px 4px; vertical-align:middle; border-bottom:1px solid #f0f2f5; }
+.btable th.ctr, .btable td.ctr { text-align:center; }
+.btable td input[type=text], .btable td input[type=number] { padding:7px 8px; }
+.btable tr.bad td { background:#fff6f5; }
+.btable td.acts { white-space:nowrap; text-align:right; } .btable td.acts .btn { margin-left:3px; }
+.btable tr.bdetail td { background:#f9fbf9; padding:8px 6px; }
 </style>
 </head>
 <body>
@@ -777,27 +787,69 @@ main { padding:0 16px 40px; max-width:1180px; margin:0 auto; }
   /* ───────── batch sizes ───────── */
   function batchesCard(p) {
     const nextId = (list) => { let n = list.length + 1; while (list.some((x) => x.id === 'b' + n)) n++; return 'b' + n; };
+    const sizeNum = (t) => { const m = String(t || '').replace(/,/g, '').match(/\d+(\.\d+)?/); return m ? parseFloat(m[0]) : Infinity; };
+    const grow = (arr, n) => Array.from({ length: n }, (_, i) => (i < arr.length ? arr[i] : arr[arr.length - 1] || 0));
+    const setLots = (b, n) => { n = Math.max(1, Math.min(C.MAXLOTS, n)); b.a = grow(b.a, n); b.c = grow(b.c, n); };
+    const common = (arr) => (arr.length && arr.every((v) => Number(v) === Number(arr[0])) ? arr[0] : '');
+    const fill = (arr, v) => { for (let i = 0; i < arr.length; i++) arr[i] = v; };
+    const blank = () => { const last = p.batches[p.batches.length - 1]; return { id: nextId(p.batches), size: '', market: last ? last.market : '', withLot: last ? last.withLot : true, a: last ? last.a.slice() : [0, 0, 0, 0], c: last ? last.c.slice() : [0, 0, 0, 0] }; };
+    S.open = S.open || {};
+    const sortAsc = () => { p.batches.sort((x, y) => (sizeNum(x.size) === sizeNum(y.size) ? 0 : sizeNum(x.size) < sizeNum(y.size) ? -1 : 1) || x.a.length - y.a.length); commit(); toast('Sorted smallest → largest'); };
+
     const card = h('div', { class: 'card' },
-      h('div', { class: 'cardhead' }, h('b', {}, 'Batch sizes'), h('span', { class: 'muted' }, 'staff pick product → batch size')),
-      h('p', { class: 'muted' }, 'Each batch size has its own A and C per lot. With lot = several lots in the (A+C)-B table; without lot = one column. Need a strength too? Put it in the name, e.g. "500 mg · 1000 kg".'));
+      h('div', { class: 'cardhead' }, h('b', {}, p.name + ' · batch sizes'), h('span', { class: 'muted' }, p.batches.length + ' listed · the website always shows them smallest first')),
+      h('div', { class: 'row gap wrap' },
+        h('button', { class: 'btn', type: 'button', onclick: () => { p.batches.push(blank()); commit(); } }, '+ Add batch size'),
+        h('button', { class: 'btn ghost', type: 'button', onclick: () => { S.paste = !S.paste; renderTab(); } }, 'Paste many'),
+        h('button', { class: 'btn ghost', type: 'button', onclick: sortAsc }, 'Sort ascending'),
+        h('span', { class: 'sp' }),
+        h('button', { class: 'btn ghost danger', type: 'button', onclick: () => { if (!confirm('Remove all batch sizes of ' + p.name + '? It goes back to a single set of lot values.')) return; p.batches = []; commit(); } }, 'Remove all')));
+
+    if (S.paste) {
+      const ta = h('textarea', { rows: 5, placeholder: 'One batch per line:  size, market, lots, qty per lot (A), C per lot\n1456 kg, India, 4, 325, 700\n1092 kg, , 4, 243.75, 520\n600 kg, , no lot, 600, 1200', style: 'width:100%;margin-top:10px;font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;padding:8px;border:1px solid #cfd6df;border-radius:8px' });
+      card.append(ta, h('div', { class: 'row gap mt' },
+        h('button', { class: 'btn primary', type: 'button', onclick: () => {
+          let n = 0;
+          ta.value.split(/\r?\n/).forEach((line) => {
+            if (!line.trim() || p.batches.length >= 40) return;
+            const f = line.split(/\t|,/).map((x) => x.trim());
+            const noLot = /^(no|none|0|-|–)/i.test(f[2] || '') ;
+            const lots = noLot ? 1 : Math.max(1, Math.min(C.MAXLOTS, parseInt(f[2]) || 4));
+            const A = Number(f[3]) > 0 ? Number(f[3]) : 0, Cc = Number(f[4]) >= 0 && f[4] !== undefined && f[4] !== '' ? Number(f[4]) : 0;
+            p.batches.push({ id: nextId(p.batches), size: (f[0] || '').slice(0, 40), market: (f[1] || '').slice(0, 30), withLot: !noLot, a: Array(lots).fill(A), c: Array(lots).fill(Cc) }); n++;
+          });
+          S.paste = false; commit(); toast(n + ' batch size' + (n === 1 ? '' : 's') + ' added', n ? 'ok' : 'bad');
+        } }, 'Add these'),
+        h('button', { class: 'btn ghost', type: 'button', onclick: () => { S.paste = false; renderTab(); } }, 'Cancel')));
+    }
+
+    const th = (t, cls) => h('th', { class: cls || '' }, t);
+    const body = h('tbody', {});
     p.batches.forEach((b, bi) => {
-      const setLots = (n) => { n = Math.max(1, Math.min(C.MAXLOTS, n)); const grow = (arr) => Array.from({ length: n }, (_, i) => (i < arr.length ? arr[i] : arr[arr.length - 1] || 0)); b.a = grow(b.a); b.c = grow(b.c); };
-      card.append(h('div', { class: 'sbox' },
-        h('div', { class: 'row gap wrap' },
-          h('label', { class: 'field', style: 'margin:0' }, h('span', {}, 'Batch size'), h('input', { type: 'text', value: b.size, maxlength: 40, placeholder: 'e.g. 1000 kg', style: 'max-width:170px', oninput: (e) => { b.size = e.target.value; commit(false); } })),
-          h('label', { class: 'field', style: 'margin:0' }, h('span', {}, 'Market'), h('input', { type: 'text', value: b.market, maxlength: 30, placeholder: 'optional', style: 'max-width:150px', oninput: (e) => { b.market = e.target.value; commit(false); } })),
-          h('label', { class: 'switch', style: 'margin:18px 0 0' }, h('input', { type: 'checkbox', checked: b.withLot, onchange: (e) => { b.withLot = e.target.checked; if (b.withLot) setLots(4); else { b.a = [b.a[0] || 0]; b.c = [b.c[0] || 0]; } commit(); } }), h('span', {}, 'With lot')),
-          b.withLot ? h('span', { style: 'margin-top:18px' }, stepper(b.a.length, 1, C.MAXLOTS, (v) => { setLots(v); commit(); }, 'Lots')) : null,
-          h('span', { style: 'flex:1' }),
-          h('button', { class: 'btn tiny ghost', type: 'button', style: 'margin-top:18px', disabled: bi === 0, onclick: () => { p.batches.splice(bi - 1, 0, p.batches.splice(bi, 1)[0]); commit(); } }, '↑'),
-          h('button', { class: 'btn tiny ghost', type: 'button', style: 'margin-top:18px', onclick: () => { const b2 = C.clone(b); b2.id = nextId(p.batches); p.batches.splice(bi + 1, 0, b2); commit(); } }, 'Duplicate'),
-          h('button', { class: 'btn tiny danger', type: 'button', style: 'margin-top:18px', onclick: () => { p.batches.splice(bi, 1); commit(); } }, 'Delete')),
-        lotsTable(b.a, b.c, !b.withLot)));
+      const key = p.id + '|' + b.id, open = !!S.open[key];
+      const after = () => { if (S.open[key]) commit(); else commit(false); };
+      const aIn = h('input', { type: 'number', step: '0.001', min: '0', value: common(b.a), placeholder: 'varies', 'aria-label': 'A per lot, ' + (b.size || 'batch ' + (bi + 1)),
+        oninput: (e) => { if (e.target.value !== '') fill(b.a, Number(e.target.value)); commit(false); }, onchange: after });
+      const cIn = h('input', { type: 'number', step: '0.001', min: '0', value: common(b.c), placeholder: 'varies', 'aria-label': 'C per lot, ' + (b.size || 'batch ' + (bi + 1)),
+        oninput: (e) => { if (e.target.value !== '') fill(b.c, Number(e.target.value)); commit(false); }, onchange: after });
+      const bad = !(b.a.every((v) => Number(v) > 0)) || b.c.some((v) => v === '' || v === null || !(Number(v) >= 0));
+      body.append(h('tr', { class: 'brow' + (bad ? ' bad' : '') },
+        h('td', {}, h('input', { type: 'text', value: b.size, maxlength: 40, placeholder: 'e.g. 1456 kg', 'aria-label': 'Batch size', oninput: (e) => { b.size = e.target.value; commit(false); } })),
+        h('td', {}, h('input', { type: 'text', value: b.market, maxlength: 30, placeholder: '–', 'aria-label': 'Market', oninput: (e) => { b.market = e.target.value; commit(false); } })),
+        h('td', { class: 'ctr' }, b.withLot ? stepper(b.a.length, 1, C.MAXLOTS, (v) => { setLots(b, v); commit(); }, 'Lots') : h('span', { class: 'muted' }, '–')),
+        h('td', {}, aIn), h('td', {}, cIn),
+        h('td', { class: 'ctr' }, h('input', { type: 'checkbox', checked: !b.withLot, title: 'Tick for a batch without lots (one column)', 'aria-label': 'No lots', style: 'width:auto;transform:scale(1.2);accent-color:#157347',
+          onchange: (e) => { b.withLot = !e.target.checked; if (b.withLot) setLots(b, 4); else { b.a = [b.a[0] || 0]; b.c = [b.c[0] || 0]; } commit(); } })),
+        h('td', { class: 'acts' },
+          h('button', { class: 'btn tiny ghost', type: 'button', title: 'Edit each lot separately', onclick: () => { S.open[key] = !open; renderTab(); } }, open ? 'Hide lots' : 'Lots'),
+          h('button', { class: 'btn tiny ghost', type: 'button', title: 'Move up', disabled: bi === 0, onclick: () => { p.batches.splice(bi - 1, 0, p.batches.splice(bi, 1)[0]); commit(); } }, '↑'),
+          h('button', { class: 'btn tiny ghost', type: 'button', title: 'Duplicate', onclick: () => { const b2 = C.clone(b); b2.id = nextId(p.batches); p.batches.splice(bi + 1, 0, b2); commit(); } }, '⧉'),
+          h('button', { class: 'btn tiny danger', type: 'button', title: 'Delete', onclick: () => { p.batches.splice(bi, 1); commit(); } }, '✕'))));
+      if (open) body.append(h('tr', { class: 'bdetail' }, h('td', { colspan: 7 }, lotsTable(b.a, b.c, !b.withLot))));
     });
-    card.append(h('div', { class: 'row gap mt' },
-      h('button', { class: 'btn', type: 'button', onclick: () => { const last = p.batches[p.batches.length - 1];
-        p.batches.push({ id: nextId(p.batches), size: '', market: '', withLot: last ? last.withLot : true, a: last ? last.a.slice() : [0, 0, 0, 0], c: last ? last.c.slice() : [0, 0, 0, 0] }); commit(); } }, '+ Add batch size'),
-      h('button', { class: 'btn ghost danger', type: 'button', onclick: () => { if (!confirm('Remove all batch sizes? The product goes back to a single set of lot values.')) return; p.batches = []; commit(); } }, 'Remove batch sizes')));
+    card.append(h('div', { class: 'tscroll mt' }, h('table', { class: 'btable' },
+      h('thead', {}, h('tr', {}, th('Batch size'), th('Market'), th('No. of lots', 'ctr'), th('A per lot (kg)'), th('C per lot (kg)'), th('No lot', 'ctr'), th(''))), body)));
+    card.append(h('p', { class: 'muted small' }, 'Type A or C once and it fills every lot. Press "Lots" on a row only when lots differ. Rows in red still have a missing quantity.'));
     return card;
   }
 

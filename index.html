@@ -608,6 +608,26 @@
         .gate-back span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .product-gate-card.stepped h2 { padding-top: 6px; }
         .gate-chev { flex: none; color: #b4bcc4; font-size: 18px; line-height: 1; }
+        /* product step = grid of tiles */
+        .gate-list.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; padding: 4px 14px 12px; }
+        .gate-list.grid .gate-btn { flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px; min-height: 64px; padding: 10px 12px; border: 1px solid #e3e8ee; border-radius: 10px; background: #fbfcfd; position: relative; }
+        .gate-list.grid .gate-btn:hover, .gate-list.grid .gate-btn:focus-visible { border-color: #157347; background: #f0f7f3; }
+        .gate-list.grid .gate-name { width: 100%; white-space: normal; overflow-wrap: anywhere; font-weight: 600; }
+        .gate-list.grid .gate-name small { font-size: 11px; }
+        .gate-list.grid .gate-last { position: absolute; top: 6px; right: 6px; }
+        .gate-list.grid .gate-chev { display: none; }
+        /* batch step = list view with column headings */
+        .product-gate-card.stepped { width: min(max(var(--gate-w, 380px), 460px), 94vw); }
+        .gate-cols, .gate-btn.brow { display: grid; grid-template-columns: minmax(0,1.15fr) minmax(0,.9fr) 42px minmax(0,1.5fr); gap: 8px; align-items: center; }
+        .gate-cols { padding: 6px 20px; margin: 0 8px; font-size: 11px; font-weight: 700; letter-spacing: .3px; text-transform: uppercase; color: #8a929c; border-top: 1px solid #e9edf1; border-bottom: 1px solid #e9edf1; background: #fafbfc; }
+        .gate-cols[hidden] { display: none; }
+        .gate-cols span:nth-child(3), .gate-btn.brow .c-lots { text-align: center; }
+        .gate-btn.brow { min-height: 52px; padding: 6px 12px; font-size: 14px; }
+        .gate-btn.brow .c-size { font-weight: 700; font-size: 15px; font-variant-numeric: tabular-nums; }
+        .gate-btn.brow .c-mkt, .gate-btn.brow .c-qty { font-weight: 500; color: #4a525c; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+        .gate-btn.brow .c-mkt:empty::before, .gate-btn.brow .c-lots:empty::before { content: '–'; color: #b4bcc4; }
+        .gate-btn.brow .c-lots { font-weight: 600; }
+        .gate-btn.brow:hover .c-mkt, .gate-btn.brow:hover .c-qty { color: #157347; }
         #xvarRow { margin-top: 8px; } #xvarRow:empty { display: none; }
         .product-label { font-size: 12pt; font-weight: 600; text-align: center; flex: 1; }
         @media print { .formula-spec-card, #productGate, .toast, .menu-card { display: none !important; } }
@@ -949,6 +969,7 @@
                 </select>
             </div>
             <div class="gate-count" id="gateCount" aria-live="polite"></div>
+            <div class="gate-cols" id="gateCols" hidden><span>Batch size</span><span>Market</span><span>Lots</span><span>Qty / lot (kg)</span></div>
             <div class="gate-list" id="gateList" role="list"></div>
             <div class="gate-empty" id="gateEmpty" hidden>No products match your search</div>
             <div class="gate-foot" id="gateFoot"></div>
@@ -1302,6 +1323,12 @@
         const GATE_SORTS = ['admin', 'az', 'za', 'recent'];
         let gateLv = { level: 'product', pid: null };   // which popup step is showing: product → batch size
 
+        // Batch sizes always list smallest → largest (the number inside "1456 KG"); ties: fewer lots first
+        const sizeNum = t => { const m = String(t || '').replace(/,/g, '').match(/\d+(\.\d+)?/); return m ? parseFloat(m[0]) : Infinity; };
+        const cmpNum = (x, y) => x === y ? 0 : (x < y ? -1 : 1);
+        const sortedBatches = p => (p.batches || []).slice().sort((x, y) => cmpNum(sizeNum(x.size), sizeNum(y.size)) || (x.a.length - y.a.length) || String(x.market).localeCompare(String(y.market)));
+        const qtyPerLot = b => { const q = b.a.map(v => formatNumber(new Decimal(v))); return q.every(v => v === q[0]) ? q[0] : q.join(' / '); };
+
         function renderGateList() {
             const list = document.getElementById('gateList'), empty = document.getElementById('gateEmpty'),
                   count = document.getElementById('gateCount'), search = document.getElementById('gateSearch'),
@@ -1315,16 +1342,15 @@
             back.hidden = lvl === 'product'; card.classList.toggle('stepped', lvl !== 'product');
             foot.hidden = lvl !== 'product';
             let all, noun;
+            const cols = document.getElementById('gateCols');
+            cols.hidden = lvl === 'product'; list.classList.toggle('grid', lvl === 'product');
             if (lvl === 'product') {
                 title.textContent = u.productGateTitle; noun = 'product';
-                all = CFG.products.map((p, i) => ({ name: p.name, i, pid: p.id, next: (p.batches && p.batches.length) ? 'batch' : '', product: p.id, last: last.split('~')[0] === p.id }));
+                all = CFG.products.map((p, i) => ({ name: p.name, i, pid: p.id, next: (p.batches && p.batches.length) ? 'batch' : '', product: p.id,
+                    sub: (p.batches && p.batches.length) ? `${p.batches.length} batch size${p.batches.length === 1 ? '' : 's'}` : '', last: last.split('~')[0] === p.id }));
             } else {
                 title.textContent = 'Select batch size'; noun = 'batch size'; document.getElementById('gateBackText').textContent = P.name;
-                all = P.batches.map((b, i) => {
-                    const same = b.a.every(v => Number(v) === Number(b.a[0])), aTxt = same ? `${formatNumber(new Decimal(b.a[0]))} kg` : 'A varies by lot';
-                    const sub = (b.withLot ? `With lot · ${b.a.length} lot${b.a.length === 1 ? '' : 's'}${same ? ' × ' + aTxt : ''}` : `Without lot · A ${aTxt}`) + (b.market ? ` · ${b.market}` : '');
-                    return { name: b.size || `Batch ${i + 1}`, sub, i, product: vid(P.id, b.id), last: last === vid(P.id, b.id) };
-                });
+                all = sortedBatches(P).map((b, i) => ({ batch: b, name: b.size || `Batch ${i + 1}`, i, product: vid(P.id, b.id), last: last === vid(P.id, b.id) }));
             }
             tools.hidden = lvl !== 'product' || !u.gateSearch || all.length < 2;
             const q = tools.hidden ? '' : (search.value || '').trim().toLowerCase();
@@ -1336,15 +1362,21 @@
             }[mode] || ((a, b) => a.i - b.i);
             const items = all.filter(it => !q || it.name.toLowerCase().includes(q)).sort(cmp);
             list.textContent = '';
+            const span = (cls, txt) => { const e = document.createElement('span'); e.className = cls; e.textContent = txt; return e; };
             items.forEach(it => {
                 const b = document.createElement('button');
                 b.type = 'button'; b.className = 'gate-btn';
                 if (it.next) { b.dataset.next = it.next; b.dataset.pid = it.pid; } else b.dataset.product = it.product;
-                const n = document.createElement('span'); n.className = 'gate-name'; n.textContent = it.name;
-                if (it.sub) { const sm = document.createElement('small'); sm.textContent = it.sub; n.appendChild(sm); }
-                b.appendChild(n);
-                if (it.last && all.length > 1) { const t = document.createElement('span'); t.className = 'gate-last'; t.textContent = 'Last used'; b.appendChild(t); }
-                if (it.next) { const c = document.createElement('span'); c.className = 'gate-chev'; c.textContent = '›'; c.setAttribute('aria-hidden', 'true'); b.appendChild(c); }
+                if (it.batch) {
+                    const bt = it.batch; b.classList.add('brow');
+                    b.append(span('c-size', it.name), span('c-mkt', bt.market || ''), span('c-lots', bt.withLot ? String(bt.a.length) : ''), span('c-qty', qtyPerLot(bt)));
+                    if (it.last) b.title = 'Last used';
+                } else {
+                    const n = document.createElement('span'); n.className = 'gate-name'; n.textContent = it.name;
+                    if (it.sub) { const sm = document.createElement('small'); sm.textContent = it.sub; n.appendChild(sm); }
+                    b.appendChild(n);
+                    if (it.last && all.length > 1) { const t = document.createElement('span'); t.className = 'gate-last'; t.textContent = 'Last'; b.appendChild(t); }
+                }
                 list.appendChild(b);
             });
             empty.hidden = items.length > 0;
@@ -1367,7 +1399,7 @@
             CFG.products.forEach(p => {
                 if (p.batches && p.batches.length) {
                     const g = document.createElement('optgroup'); g.label = p.name;
-                    p.batches.forEach((b, j) => g.appendChild(new Option(`${b.size || 'Batch ' + (j + 1)}${b.market ? ' · ' + b.market : ''}`, vid(p.id, b.id))));
+                    sortedBatches(p).forEach((b, j) => g.appendChild(new Option(`${b.size || 'Batch ' + (j + 1)}${b.market ? ' · ' + b.market : ''}${b.withLot ? ' · ' + b.a.length + ' lots' : ''}`, vid(p.id, b.id))));
                     sel.add(g);
                 } else sel.add(new Option(p.name, p.id));
             });
