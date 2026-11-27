@@ -592,6 +592,14 @@
         .gate-foot { border-top: 1px solid #e9edf1; padding: 4px 8px; background: #fafbfc; }
         .gate-foot:empty { display: none; }
         .gate-foot .gate-btn { border-bottom: none; padding: 6px 12px; }
+        .gate-foot .gate-btn.manual { justify-content: center; font-size: 13px; font-weight: 500; color: #7a828c; padding: 4px 12px; }
+        .gate-foot .gate-btn.manual small { display: none; }
+        .gate-back { display: flex; align-items: center; gap: 6px; margin: 14px 16px 0; padding: 0; border: 0; background: none; color: #157347; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; max-width: calc(100% - 32px); }
+        .gate-back[hidden] { display: none; }
+        .gate-back span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .product-gate-card.stepped h2 { padding-top: 6px; }
+        .gate-chev { flex: none; color: #b4bcc4; font-size: 18px; line-height: 1; }
+        #xvarRow { margin-top: 8px; } #xvarRow:empty { display: none; }
         .product-label { font-size: 12pt; font-weight: 600; text-align: center; flex: 1; }
         @media print { .formula-spec-card, #productGate, .toast, .menu-card { display: none !important; } }
 
@@ -814,6 +822,7 @@
                 <input type="number" id="assay" step="0.01" min="0.01" max="100.00" required placeholder="%">
             </div>
         </div>
+        <div class="input-row qwa-row" id="xvarRow"></div>
         <div id="calcMsg" class="error-message" role="alert"></div>
         <div class="button-row">
             <button type="button" data-formula="F1" aria-label="Calculate F1">Calculate F1</button>
@@ -918,6 +927,7 @@
 
     <div id="productGate" class="info-modal" role="dialog" aria-modal="true" aria-labelledby="gateTitle" style="display:none;z-index:20000">
         <div class="product-gate-card">
+            <button type="button" class="gate-back" id="gateBack" hidden>‹ <span id="gateBackText"></span></button>
             <h2 id="gateTitle">Select product</h2>
             <div class="gate-tools" id="gateTools">
                 <input type="search" id="gateSearch" placeholder="Search product" autocomplete="off" spellcheck="false" aria-label="Search products">
@@ -925,8 +935,6 @@
                     <option value="admin">Default order</option>
                     <option value="az">Name A → Z</option>
                     <option value="za">Name Z → A</option>
-                    <option value="qtyAsc">Std qty low → high</option>
-                    <option value="qtyDesc">Std qty high → low</option>
                     <option value="recent">Last used first</option>
                 </select>
             </div>
@@ -1089,6 +1097,7 @@
             layout: null,
             styles: {},
             src: null,
+            hide: [],
             fixed: { footer: true, tag: true, tagSide: 'right' },
             // All of these are editable from Admin → Page options (no code needed)
             ui: {
@@ -1109,7 +1118,8 @@
                 gateMaxH: 80,          // product popup max height, % of the screen (the list scrolls inside)
                 gateRow: 'normal',     // product row size: compact | normal | large
                 menuWidth: 0,          // top calculator/product selector width, px (0 = automatic)
-                selSize: 'normal'      // top selector controls: small | normal | large
+                selSize: 'normal',     // top selector controls: small | normal | large
+                holdDays: 15           // default hold time, days
             }
         };
         const CFG_KEY = 'nir8_cfg_v1';
@@ -1117,6 +1127,21 @@
         const BLOCK_IDS = ['spec', 'input', 'steps', 'acb'];
         const BLOCK_EL = { spec: 'formulaSpecCard', input: 'formulaCalculator', steps: 'calculationSteps', acb: 'acbCalculator' };
         const BLOCK_W = { spec: 10, input: 5, steps: 10, acb: 6 };
+        // Admin → Page elements: each key hides one element; the page closes up the space
+        const HIDE_SEL = {
+            spec: '#formulaSpecCard', input: '#formulaCalculator', steps: '#calculationSteps', acb: '#acbCalculator',
+            hamburger: '#hamburgerBtn', tabBar: '#tabBar', productPicker: '.product-group', tracker: '#menuQtyTracker',
+            qField: '.input-group.q-group', waterField: '.input-group:has(> #water)', assayField: '.input-group:has(> #assay)',
+            btnF1: '.button-row [data-formula="F1"]', btnF2: '.button-row [data-formula="F2"]', btnF3: '.button-row [data-formula="F3"]',
+            specStd: '#specStd', resetAcb: '#resetAcbBtn', printBtn: '#printBtn'
+        };
+        const HIDE_KEYS = Object.keys(HIDE_SEL);
+        const vid = (p, s, b) => `${p}~${s}~${b}`;          // id of one product + strength + batch choice
+        function formulaVarsOf(f) {                          // letters other than Q, W, A in the formulas = the admin's extra inputs
+            const set = new Set();
+            ['F1', 'F2', 'F3'].forEach(k => String((f && f[k]) || '').toUpperCase().replace(/[A-Z]/g, c => { if (c !== 'Q' && c !== 'W' && c !== 'A') set.add(c); return c; }));
+            return [...set].sort();
+        }
         const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
         let CFG = null, PRODUCTS = {};
 
@@ -1178,7 +1203,27 @@
                             let ok = false; try { ok = !!f && !!validateFormulaText(f); } catch { ok = false; }
                             formulas[k] = ok ? f : STD_FORMULAS[k];
                         });
-                        prods.push({ id, name, formulas, moisture: p.moisture === 'lod' ? 'lod' : 'water', a: arr(p.a), c: arr(p.c) });
+                        const seenS = new Set(), strengths = [];
+                        (Array.isArray(p.strengths) ? p.strengths : []).slice(0, 20).forEach(st => {
+                            const sname = String((st && st.name) || '').trim().slice(0, 30); if (!sname) return;
+                            let sid = String(st.id || sname).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'strength';
+                            while (seenS.has(sid)) sid += '-2'; seenS.add(sid);
+                            const seenB = new Set(), batches = [];
+                            (Array.isArray(st.batches) ? st.batches : []).slice(0, 20).forEach((b, j) => {
+                                if (!b || typeof b !== 'object') return;
+                                let bid = String(b.id || 'b' + (j + 1)).toLowerCase().replace(/[^a-z0-9-]+/g, '').slice(0, 20) || 'b' + (j + 1);
+                                while (seenB.has(bid)) bid += 'x'; seenB.add(bid);
+                                const withLot = b.withLot !== false, n = withLot ? clampInt(Array.isArray(b.a) ? b.a.length : 4, 1, 12, 4) : 1;
+                                const ar = src => Array.from({ length: n }, (_, i) => num((src || [])[i], num((src || [])[0], 0)));
+                                batches.push({ id: bid, size: String(b.size == null ? '' : b.size).trim().slice(0, 30), market: String(b.market == null ? '' : b.market).trim().slice(0, 30), withLot, a: ar(b.a), c: ar(b.c) });
+                            });
+                            strengths.push({ id: sid, name: sname, batches });
+                        });
+                        const vars = formulaVarsOf(formulas).map(k => {
+                            const o = (Array.isArray(p.vars) ? p.vars : []).find(v => v && v.k === k) || {};
+                            return { k, label: String(o.label || '').trim().slice(0, 30), def: o.def === '' || o.def == null || !Number.isFinite(Number(o.def)) ? '' : Number(o.def) };
+                        });
+                        prods.push({ id, name, formulas, moisture: p.moisture === 'lod' ? 'lod' : 'water', a: arr(p.a), c: arr(p.c), vars, strengths });
                     });
                     out.products = prods;
                 }
@@ -1188,6 +1233,7 @@
                 out.styles = sanitizeStyles(raw.styles);
                 out.src = null;
                 if (raw.src && typeof raw.src === 'object' && typeof raw.src.mid === 'string' && raw.src.mid.length < 600000) { const k = (x) => Math.max(0, Math.min(2e6, parseInt(x) || 0)); out.src = { build: String(raw.src.build || '').slice(0, 40), p: k(raw.src.p), q: k(raw.src.q), mid: raw.src.mid }; }
+                out.hide = Array.isArray(raw.hide) ? raw.hide.filter((k, i, ar) => HIDE_KEYS.includes(k) && ar.indexOf(k) === i) : [];
                 if (raw.fixed && typeof raw.fixed === 'object') {
                     out.fixed.footer = raw.fixed.footer !== false;
                     out.fixed.tag = raw.fixed.tag !== false;
@@ -1214,6 +1260,7 @@
                     out.ui.gateRow = ['compact', 'normal', 'large'].includes(u.gateRow) ? u.gateRow : d.gateRow;
                     out.ui.menuWidth = Number(u.menuWidth) > 0 ? Math.round(num(u.menuWidth, 0, 300, 900)) : 0;
                     out.ui.selSize = ['small', 'normal', 'large'].includes(u.selSize) ? u.selSize : d.selSize;
+                    out.ui.holdDays = Math.round(num(u.holdDays, d.holdDays, 1, 3650));
                 }
             } catch { return cloneCfg(DEFAULT_CONFIG); }
             return out;
@@ -1221,44 +1268,89 @@
 
         function buildProducts() {
             PRODUCTS = {};
-            CFG.products.forEach(p => { PRODUCTS[p.id] = { name: p.name, formulas: p.formulas, moisture: p.moisture, a: p.a, c: p.c }; });
-            if (CFG.manual.enabled) PRODUCTS.manual = { name: 'Manual', formulas: STD_FORMULAS, manual: true };
+            CFG.products.forEach(p => {
+                const base = { formulas: p.formulas, moisture: p.moisture, vars: p.vars || [] };
+                if (p.strengths && p.strengths.length) {
+                    p.strengths.forEach(st => st.batches.forEach(b => {
+                        PRODUCTS[vid(p.id, st.id, b.id)] = { ...base, name: `${p.name} ${st.name}`, a: b.a, c: b.c, noLot: !b.withLot, size: b.size, market: b.market, parent: p.id };
+                    }));
+                } else PRODUCTS[p.id] = { ...base, name: p.name, a: p.a, c: p.c };
+            });
+            if (CFG.manual.enabled) PRODUCTS.manual = { name: 'Manual', formulas: STD_FORMULAS, vars: [], manual: true };
         }
+        const firstProductId = () => Object.keys(PRODUCTS).find(k => k !== 'manual') || 'manual';
 
         // ── PRODUCT PICKER: search + sort, remembers the last product and sort choice on this device ──
         const LAST_KEY = 'nir8_last_product', SORT_KEY = 'nir8_gate_sort';
         const lsGet = k => { try { return localStorage.getItem(k); } catch { return null; } };
         const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
-        const GATE_SORTS = ['admin', 'az', 'za', 'qtyAsc', 'qtyDesc', 'recent'];
+        const GATE_SORTS = ['admin', 'az', 'za', 'recent'];
+        let gateLv = { level: 'product', pid: null, sid: null };   // which popup step is showing: product → strength → batch size
 
         function renderGateList() {
             const list = document.getElementById('gateList'), empty = document.getElementById('gateEmpty'),
                   count = document.getElementById('gateCount'), search = document.getElementById('gateSearch'),
-                  sortSel = document.getElementById('gateSort'), tools = document.getElementById('gateTools');
-            const u = (CFG && CFG.ui) || DEFAULT_CONFIG.ui;
-            const all = CFG.products.map((p, i) => ({ id: p.id, name: p.name, std: Number(p.a[0]) || 0, i }));
-            tools.hidden = !u.gateSearch || all.length < 2;
+                  sortSel = document.getElementById('gateSort'), tools = document.getElementById('gateTools'),
+                  back = document.getElementById('gateBack'), title = document.getElementById('gateTitle'),
+                  foot = document.getElementById('gateFoot'), card = document.querySelector('.product-gate-card');
+            const u = (CFG && CFG.ui) || DEFAULT_CONFIG.ui, last = lsGet(LAST_KEY) || '';
+            let P = gateLv.pid && CFG.products.find(x => x.id === gateLv.pid);
+            let ST = P && gateLv.sid && (P.strengths || []).find(x => x.id === gateLv.sid);
+            if (gateLv.level !== 'product' && !P) gateLv = { level: 'product', pid: null, sid: null };
+            if (gateLv.level === 'batch' && !ST) gateLv = { level: 'strength', pid: gateLv.pid, sid: null };
+            const lvl = gateLv.level;
+            back.hidden = lvl === 'product'; card.classList.toggle('stepped', lvl !== 'product');
+            foot.hidden = lvl !== 'product';
+            let all, noun;
+            if (lvl === 'product') {
+                title.textContent = u.productGateTitle; noun = 'product';
+                all = CFG.products.map((p, i) => ({ name: p.name, i, pid: p.id, next: (p.strengths && p.strengths.length) ? 'strength' : '', product: p.id, last: last.split('~')[0] === p.id }));
+            } else if (lvl === 'strength') {
+                title.textContent = 'Select strength'; noun = 'strength'; document.getElementById('gateBackText').textContent = P.name;
+                all = (P.strengths || []).map((st, i) => ({ name: st.name, i, pid: P.id, sid: st.id, next: 'batch', last: last.startsWith(P.id + '~' + st.id + '~') }));
+            } else {
+                title.textContent = 'Select batch size'; noun = 'batch size'; document.getElementById('gateBackText').textContent = `${P.name} ${ST.name}`;
+                all = ST.batches.map((b, i) => {
+                    const same = b.a.every(v => Number(v) === Number(b.a[0])), aTxt = same ? `${formatNumber(new Decimal(b.a[0]))} kg` : 'A varies by lot';
+                    const sub = (b.withLot ? `With lot · ${b.a.length} lot${b.a.length === 1 ? '' : 's'}${same ? ' × ' + aTxt : ''}` : `Without lot · A ${aTxt}`) + (b.market ? ` · ${b.market}` : '');
+                    return { name: b.size || `Batch ${i + 1}`, sub, i, product: vid(P.id, ST.id, b.id), last: last === vid(P.id, ST.id, b.id) };
+                });
+            }
+            tools.hidden = lvl !== 'product' || !u.gateSearch || all.length < 2;
             const q = tools.hidden ? '' : (search.value || '').trim().toLowerCase();
-            const mode = tools.hidden ? 'admin' : sortSel.value, last = lsGet(LAST_KEY);
+            const mode = tools.hidden ? 'admin' : sortSel.value;
             const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
             const cmp = {
                 admin: (a, b) => a.i - b.i, az: byName, za: (a, b) => byName(b, a),
-                qtyAsc: (a, b) => a.std - b.std || byName(a, b), qtyDesc: (a, b) => b.std - a.std || byName(a, b),
-                recent: (a, b) => (b.id === last) - (a.id === last) || a.i - b.i
+                recent: (a, b) => (b.last - a.last) || a.i - b.i
             }[mode] || ((a, b) => a.i - b.i);
             const items = all.filter(it => !q || it.name.toLowerCase().includes(q)).sort(cmp);
             list.textContent = '';
             items.forEach(it => {
                 const b = document.createElement('button');
-                b.type = 'button'; b.className = 'gate-btn'; b.dataset.product = it.id;
-                const n = document.createElement('span'); n.className = 'gate-name'; n.textContent = it.name; b.appendChild(n);
-                if (it.id === last && all.length > 1) { const t = document.createElement('span'); t.className = 'gate-last'; t.textContent = 'Last used'; b.appendChild(t); }
-                const m = document.createElement('span'); m.className = 'gate-meta'; m.textContent = `${formatNumber(new Decimal(it.std))} kg`; b.appendChild(m);
+                b.type = 'button'; b.className = 'gate-btn';
+                if (it.next) { b.dataset.next = it.next; b.dataset.pid = it.pid; if (it.sid) b.dataset.sid = it.sid; } else b.dataset.product = it.product;
+                const n = document.createElement('span'); n.className = 'gate-name'; n.textContent = it.name;
+                if (it.sub) { const sm = document.createElement('small'); sm.textContent = it.sub; n.appendChild(sm); }
+                b.appendChild(n);
+                if (it.last && all.length > 1) { const t = document.createElement('span'); t.className = 'gate-last'; t.textContent = 'Last used'; b.appendChild(t); }
+                if (it.next) { const c = document.createElement('span'); c.className = 'gate-chev'; c.textContent = '›'; c.setAttribute('aria-hidden', 'true'); b.appendChild(c); }
                 list.appendChild(b);
             });
             empty.hidden = items.length > 0 || all.length === 0;
+            empty.textContent = all.length === 0 ? `No ${noun}s set up yet` : `No ${noun}s match your search`;
+            empty.hidden = items.length > 0;
             count.hidden = all.length === 0;
-            count.textContent = q ? `${items.length} of ${all.length}` : `${all.length} product${all.length === 1 ? '' : 's'}`;
+            count.textContent = q ? `${items.length} of ${all.length}` : `${all.length} ${noun}${all.length === 1 ? '' : 's'}`;
+        }
+        function gateGo(next) {
+            gateLv = next; document.getElementById('gateSearch').value = '';
+            renderGateList();
+            const card = document.querySelector('.product-gate-card'); if (card) { card.tabIndex = -1; card.focus({ preventScroll: true }); }
+        }
+        function gateBack() {
+            if (gateLv.level === 'batch') gateGo({ level: 'strength', pid: gateLv.pid, sid: null });
+            else if (gateLv.level === 'strength') gateGo({ level: 'product', pid: null, sid: null });
         }
 
         function rebuildProductUi() {
@@ -1266,7 +1358,13 @@
             const foot = document.getElementById('gateFoot'), sortSel = document.getElementById('gateSort');
             sel.textContent = '';
             const ph = new Option('Select product', '', true, true); ph.disabled = true; sel.add(ph);
-            CFG.products.forEach(p => sel.add(new Option(p.name, p.id)));
+            CFG.products.forEach(p => {
+                if (p.strengths && p.strengths.length) {
+                    const g = document.createElement('optgroup'); g.label = p.name;
+                    p.strengths.forEach(st => st.batches.forEach((b, j) => g.appendChild(new Option(`${st.name} · ${b.size || 'Batch ' + (j + 1)}${b.market ? ' · ' + b.market : ''}`, vid(p.id, st.id, b.id)))));
+                    sel.add(g);
+                } else sel.add(new Option(p.name, p.id));
+            });
             if (PRODUCTS.manual) sel.add(new Option('Manual', 'manual'));
             sel.value = currentProduct && PRODUCTS[currentProduct] ? currentProduct : '';
             // popup: manual entry is pinned under the scrolling list
@@ -1275,7 +1373,7 @@
                 const b = document.createElement('button');
                 b.type = 'button'; b.className = 'gate-btn manual'; b.dataset.product = 'manual';
                 const n = document.createElement('span'); n.className = 'gate-name';
-                n.append('Manual entry'); const sm = document.createElement('small'); sm.textContent = 'Enter your own Std API Qty'; n.appendChild(sm);
+                n.append('Manual'); const sm = document.createElement('small'); sm.textContent = 'Enter your own Std API Qty'; n.appendChild(sm);
                 b.appendChild(n); foot.appendChild(b);
             }
             const saved = lsGet(SORT_KEY); if (GATE_SORTS.includes(saved)) sortSel.value = saved;
@@ -1290,7 +1388,15 @@
             const L = CFG.layout;
             if (!L) return;
             grid.classList.add('custom');
-            L.rows.forEach(row => {
+            const gone = new Set((CFG.hide || []).filter(k => BLOCK_IDS.includes(k)));
+            L.rows.forEach(row0 => {
+                // a removed block gives its width to the blocks left in the row
+                let row = row0.filter(it => !gone.has(it.id));
+                if (!row.length) return;
+                if (row.length < row0.length) {
+                    const orig = row0.reduce((t, it) => t + it.w, 0), cur = row.reduce((t, it) => t + it.w, 0); let used = 0;
+                    row = row.map((it, i) => { const w = i === row.length - 1 ? Math.max(3, Math.min(12, orig - used)) : Math.max(3, Math.min(12, Math.round(it.w * orig / cur))); used += w; return { ...it, w }; });
+                }
                 const div = document.createElement('div'); div.className = 'pg-row';
                 row.forEach(it => {
                     const el = document.getElementById(BLOCK_EL[it.id]);
@@ -1302,7 +1408,15 @@
             });
         }
 
+        function applyHide() {
+            let st = document.getElementById('nir8-hide');
+            if (!st) { st = document.createElement('style'); st.id = 'nir8-hide'; document.head.appendChild(st); }
+            st.textContent = (CFG.hide || []).map(k => HIDE_SEL[k] ? `${HIDE_SEL[k]} { display: none !important; }` : '').join('\n');
+        }
         function applyFixed() {
+            applyHide();
+            { const hd = document.getElementById('holdDays'), d = (CFG.ui || DEFAULT_CONFIG.ui).holdDays || 15;
+              if (hd && !hd.dataset.touched) { hd.value = String(d); if (typeof updateHoldPeriod === 'function') updateHoldPeriod(); } }
             const f = CFG.fixed, u = CFG.ui || DEFAULT_CONFIG.ui, dock = document.getElementById('wuDock');
             // Visibility
             document.querySelector('footer').style.display = f.footer ? '' : 'none';
@@ -1511,12 +1625,14 @@
                 totals: { a: g('total-a'), b: g('total-b'), c: g('total-c'), result: g('total-result') }
             };
         }
-        function buildAcbTable(n) {
+        let acbNoLot = false;
+        function buildAcbTable(n, noLot) {
+            acbNoLot = !!noLot; const lotWord = i => noLot ? 'Batch' : `Lot-${ROMAN[i - 1]}`;
             const tbl = document.querySelector('#acbCalculator .acb-table');
             const r = Array.from({ length: n }, (_, i) => i + 1);
             const inp = (i, t) => `<td class="acb-td"><label for="lot${i}-${t}" class="hidden">Lot ${i} ${t.toUpperCase()}</label><input type="number" step="0.001" id="lot${i}-${t}" class="acb-input${t === 'b' ? '' : ' acb-prefilled'}"${t === 'b' ? ' placeholder="B"' : ' readonly'}></td>`;
             tbl.innerHTML = `<caption class="hidden">(A+C)-B Calculator Table</caption>
-                <thead><tr><th class="acb-th" scope="col"></th>${r.map(i => `<th class="acb-th" scope="col">Lot-${ROMAN[i - 1]}</th>`).join('')}<th class="acb-th" scope="col">TOTAL (kg)</th></tr></thead>
+                <thead><tr><th class="acb-th" scope="col"></th>${r.map(i => `<th class="acb-th" scope="col">${lotWord(i)}</th>`).join('')}<th class="acb-th" scope="col">TOTAL (kg)</th></tr></thead>
                 <tbody>
                 <tr><td class="acb-td">Std API qty (A)<br>kg</td>${r.map(i => inp(i, 'a')).join('')}<td class="acb-td"><span id="total-a" class="acb-span acb-prefilled">0.000</span></td></tr>
                 <tr class="acb-highlight-row"><td class="acb-td">Issued Qty (B)<br>kg</td>${r.map(i => inp(i, 'b')).join('')}<td class="acb-td"><span id="total-b" class="acb-span acb-prefilled">0.000</span></td></tr>
@@ -1528,7 +1644,8 @@
             if (sel) {
                 const first = sel.options[0] ? sel.options[0].cloneNode(true) : new Option('Select lot…', '');
                 sel.textContent = ''; sel.add(first);
-                r.forEach(i => sel.add(new Option(`Lot-${ROMAN[i - 1]}`, String(i))));
+                r.forEach(i => sel.add(new Option(lotWord(i), String(i))));
+                first.textContent = noLot ? 'Select Batch' : 'Select Lot';
             }
         }
 
@@ -1677,12 +1794,13 @@
         const Q_LABELS = { F1: 'Std API Qty', F2: 'Dispensed API Qty', F3: 'Remaining Qty' };
         const qLabelFor = t => Q_LABELS[t];
 
-        function createCalculation(formulaType, Q, W, A) {
+        function createCalculation(formulaType, Q, W, A, XV = {}) {
             try {
                 const exprText = getFormulaText(formulaType);
                 const ast = validateFormulaText(exprText);
-                const vals = { Q, W, A };
+                const vals = { Q, W, A, ...XV };
                 const shown = { Q: formatNumber(Q), W: formatNumber(W, true), A: formatNumber(A, true) };
+                Object.keys(XV).forEach(k => { shown[k] = formatNumber(XV[k]); });
                 const result = evalAst(ast, vals);
                 if (!result.isFinite() || result.lte(0)) throw new Error('Formula gave a non-positive result.');
                 const rounded = result.toFixed(3);
@@ -1706,7 +1824,7 @@
                 return {
                     html, formulaType, Q: Q.toString(), W: W.toString(), A: A.toString(), result: rounded,
                     isFinal: formulaType !== "F2", product: PRODUCTS[currentProduct].name, formulaHtml: showAst(ast, qLabelFor(formulaType)), qLabel: qLabelFor(formulaType) || 'Quantity',
-                    usesW: usedVars.has('W'), usesA: usedVars.has('A'), moistLabel: isLod() ? 'Loss on Drying (LOD)' : 'Water Content (W)'
+                    extra: Object.keys(XV).map(k => ({ k, label: xLabel(k), v: XV[k].toString() })), usesW: usedVars.has('W'), usesA: usedVars.has('A'), moistLabel: isLod() ? 'Loss on Drying (LOD)' : 'Water Content (W)'
                 };
             } catch (err) { console.error("Calculation error:", err); throw err; }
         }
@@ -1775,7 +1893,7 @@
             if (!currentProduct) return;
             const manual = currentProduct === 'manual';
             card.classList.toggle('is-manual', manual);
-            document.getElementById('specProduct').textContent = PRODUCTS[currentProduct].name;
+            { const cp = PRODUCTS[currentProduct]; document.getElementById('specProduct').textContent = [cp.name, cp.size, cp.market].filter(Boolean).join(' · '); }
             const stdPill = document.getElementById('specStd');
             const pa = PRODUCTS[currentProduct].a, li = currentLotIndex();
             const stdVal = pa ? pa[li] : null;
@@ -1801,6 +1919,7 @@
         function openProductGate() {
             const gate = document.getElementById('productGate');
             // Ensure product buttons exist before showing the modal (avoids CLS)
+            gateLv = { level: 'product', pid: null, sid: null };
             if (!gate.querySelector('.gate-btn')) rebuildProductUi();
             document.getElementById('gateSearch').value = '';
             renderGateList();
@@ -1930,7 +2049,7 @@
             const txt = domCache.remainingQty.textContent;
             if (txt === '-' || !(parseFloat(txt) > 0)) return;
             if (confirm("Copy " + txt + " to Quantity (Q) field?")) {
-                domCache.QInput.value = txt; domCache.waterInput.value = ''; domCache.assayInput.value = '';
+                domCache.QInput.value = txt; domCache.waterInput.value = ''; domCache.assayInput.value = ''; extraInputs().forEach(i => { i.value = i.dataset.def || ''; });
                 updateProgress();
                 const used = getUsedStdVars();
                 if (used.has('W')) domCache.waterInput.focus();
@@ -1952,9 +2071,8 @@
             if (event.key === "Enter" && value !== "") {
                 event.preventDefault();
                 const used = getUsedStdVars();
-                const next = input.id === "Q"
-                    ? (used.has('W') ? domCache.waterInput : used.has('A') ? domCache.assayInput : null)
-                    : input.id === "water" ? domCache.assayInput : null;
+                const order = [domCache.QInput, ...(used.has('W') ? [domCache.waterInput] : []), ...(used.has('A') ? [domCache.assayInput] : []), ...extraInputs().filter(i => used.has(i.dataset.var))];
+                const next = order[order.indexOf(input) + 1] || null;
                 if (next && next.parentElement.style.display !== "none") { next.parentElement.style.display = "block"; next.focus(); } else input.blur();
             }
             if (event.type === "change" && input.id === "water" && numericValue > 0 && getUsedStdVars().has('A')) domCache.assayInput.focus();
@@ -1977,6 +2095,29 @@
         // Standard variables (Q/W/A) actually used by the current product's formulas.
         // Removing a variable from every formula hides its input field and stops
         // asking for it. Falls back to the standard formulas before a product is chosen.
+        // ── Extra inputs: any letter besides Q, W, A that the admin used in a formula gets its own input box ──
+        const extraInputs = () => [...document.querySelectorAll('#xvarRow .xvar-group input')];
+        const xLabel = k => { const v = ((PRODUCTS[currentProduct] || {}).vars || []).find(x => x.k === k); return (v && v.label) ? v.label : `value ${k}`; };
+        function renderExtraInputs() {
+            const row = document.getElementById('xvarRow'); if (!row) return;
+            const prod = currentProduct && PRODUCTS[currentProduct], vars = prod ? (prod.vars || []) : [];
+            const sig = currentProduct + '#' + vars.map(v => `${v.k}|${v.label}|${v.def}`).join(';');
+            if (row.dataset.sig === sig) return;
+            row.dataset.sig = sig; row.textContent = '';
+            Object.keys(VAR_LABELS).forEach(k => { if (k !== 'W' && k !== 'A') delete VAR_LABELS[k]; });
+            vars.forEach(v => {
+                if (v.label) VAR_LABELS[v.k] = v.label;
+                const g = document.createElement('div'); g.className = 'input-group xvar-group'; g.style.display = 'none';
+                const lab = document.createElement('label'); lab.htmlFor = 'xv-' + v.k; lab.textContent = `${v.label || 'Value'} (${v.k})`;
+                const inp = document.createElement('input');
+                inp.type = 'number'; inp.id = 'xv-' + v.k; inp.step = 'any'; inp.min = '0'; inp.placeholder = 'value'; inp.dataset.var = v.k;
+                inp.value = v.def === '' ? '' : String(v.def); inp.dataset.def = inp.value;
+                inp.addEventListener('input', e => { if (inp.value !== '' && !/^\d*\.?\d{0,6}$/.test(inp.value)) { inp.value = inp.value.slice(0, -1); return; } handleInput(e); });
+                inp.addEventListener('keydown', e => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') e.preventDefault(); if (e.key === 'Enter') handleInput(e); });
+                g.append(lab, inp); row.appendChild(g);
+            });
+            updateProgress();
+        }
         function getUsedStdVars() {
             const used = new Set();
             const sources = currentProduct
@@ -1989,8 +2130,14 @@
         function updateStdVarVisibility() {
             const used = getUsedStdVars();
             domCache.waterGroup.style.display = (used.has('W') && domCache.QInput.value.trim()) ? "block" : "none";
-            const prevFilled = used.has('W') ? domCache.waterInput.value.trim() : domCache.QInput.value.trim();
+            let prevFilled = used.has('W') ? domCache.waterInput.value.trim() : domCache.QInput.value.trim();
             domCache.assayGroup.style.display = (used.has('A') && prevFilled) ? "block" : "none";
+            if (used.has('A')) prevFilled = domCache.assayInput.value.trim();
+            extraInputs().forEach(inp => {
+                const on = used.has(inp.dataset.var);
+                inp.parentElement.style.display = (on && prevFilled) ? 'block' : 'none';
+                if (on) prevFilled = inp.value.trim();
+            });
         }
 
         function showCalcMsg(text, focusEl) {
@@ -2005,6 +2152,7 @@
             let f = domCache.QInput.value.trim() ? 1 : 0, total = 1;
             if (used.has('W')) { total++; if (domCache.waterInput.value.trim()) f++; }
             if (used.has('A')) { total++; if (domCache.assayInput.value.trim()) f++; }
+            extraInputs().forEach(inp => { if (used.has(inp.dataset.var)) { total++; if (inp.value.trim()) f++; } });
             updateStdVarVisibility();
             domCache.buttons.style.display = f === total ? "flex" : "none";
         }
@@ -2116,7 +2264,7 @@
         function updateACB(input, lotIndex, type) {
             try {
                 const value = new Decimal(input.value || 0);
-                const preset = PRODUCTS[currentProduct] ? currentProduct : (CFG.products[0] ? CFG.products[0].id : 'manual');
+                const preset = PRODUCTS[currentProduct] ? currentProduct : (firstProductId());
                 const isManual = !!PRODUCTS[preset].manual;
                 if (type === 'a' || type === 'c') {
                     if (isManual) {
@@ -2127,6 +2275,9 @@
                                 other.value = input.value || '';
                                 other.classList.remove('acb-prefilled', 'edited'); other.classList.add('acb-manual-input');
                             });
+                            // keep the top Std API / Std Excipient qty fields in step with what is typed in the table
+                            const setup = type === 'a' ? domCache.stdQtyInput : domCache.stdCInput;
+                            if (setup && setup.value !== input.value) { setup.value = input.value || ''; if (type === 'a') updateQuantityTracker(); }
                         }
                     } else {
                         // Preset mode: compare against preset original to show 'edited' highlight
@@ -2178,6 +2329,7 @@
                 <div class="verify-row"><span class="verify-label">${esc(calculation.qLabel)} (Q):</span> <span class="verify-value">${Q}</span></div>
                 ${calculation.usesW ? `<div class="verify-row"><span class="verify-label">${esc(calculation.moistLabel || 'Water Content (W)')}:</span> <span class="verify-value">${W}%</span></div>` : ''}
                 ${calculation.usesA ? `<div class="verify-row"><span class="verify-label">Assay Content (A):</span> <span class="verify-value">${A}%</span></div>` : ''}
+                ${(calculation.extra || []).map(x => `<div class="verify-row"><span class="verify-label">${esc(x.label)} (${esc(x.k)}):</span> <span class="verify-value">${esc(x.v)}</span></div>`).join('')}
                 <div class="verify-row"><span class="verify-label">Product:</span> <span class="verify-value">${esc(calculation.product)}</span></div>
                 <div class="verify-row"><span class="verify-label">Formula:</span> <span class="verify-value verify-formula">${calculation.formulaType} = ${calculation.formulaHtml}</span></div>
                 </div>
@@ -2210,10 +2362,16 @@
             if (Q.gt(CONSTANTS.Q_MAX)) return showCalcMsg(`Quantity (Q) must be ≤ ${CONSTANTS.Q_MAX}.`, domCache.QInput);
             if (usedVars.has('W') && (W.lte(0) || W.gt(CONSTANTS.W_MAX))) return showCalcMsg(domCache.waterInput.value.trim() ? `${isLod() ? 'LOD' : 'Water content'} must be above 0 and up to 99.99.` : `Enter the ${isLod() ? 'LOD' : 'water content'}.`, domCache.waterInput);
             if (usedVars.has('A') && (A.lte(0) || A.gt(CONSTANTS.A_MAX))) return showCalcMsg(domCache.assayInput.value.trim() ? 'Assay must be above 0 and up to 100.' : 'Enter the assay.', domCache.assayInput);
+            const XV = {};
+            for (const inp of extraInputs()) {
+                const k = inp.dataset.var; if (!usedVars.has(k)) continue;
+                if (!inp.value.trim()) return showCalcMsg(`Enter ${xLabel(k)} (${k}).`, inp);
+                XV[k] = num(inp);
+            }
             clearCalcMsg();
 
             let calculationResult;
-            try { calculationResult = createCalculation(formulaType, Q, W, A); if (!calculationResult) throw new Error("Failed"); }
+            try { calculationResult = createCalculation(formulaType, Q, W, A, XV); if (!calculationResult) throw new Error("Failed"); }
             catch { return showCalcMsg('Calculation failed. Check the values.'); }
 
             const isConfirmed = await verifyCalculation(calculationResult, Q, W, A);
@@ -2238,7 +2396,7 @@
                 <div class="entry-meta-row">
                     <div class="lot-label"><input type="text" class="lot-input" maxlength="20" aria-label="Lot number"></div>
                     <div class="product-label">${esc(calculationResult.product)}</div>
-                    <div class="reference-values">${isLod() ? 'LOD' : 'W'}="${formatNumber(W,true)}" A="${formatNumber(A,true)}"</div>
+                    <div class="reference-values">${isLod() ? 'LOD' : 'W'}="${formatNumber(W,true)}" A="${formatNumber(A,true)}"${(calculationResult.extra || []).map(x => ` ${esc(x.k)}="${esc(formatNumber(new Decimal(x.v)))}"`).join('')}</div>
                 </div>
                 <div class="calculation-content">${calculationResult.html}</div>
                 <div class="page-number">${calculationCount+1}/${calculationCount+1}</div>
@@ -2249,6 +2407,7 @@
 
             // Clear inputs immediately so they're ready for the next entry
             domCache.QInput.value = ""; domCache.waterInput.value = ""; domCache.assayInput.value = "";
+            extraInputs().forEach(i => { i.value = i.dataset.def || ''; });
             updateProgress();
             updateQuantityTracker();
 
@@ -2280,26 +2439,28 @@
 
         function applyDrugPreset(preset) {
             updateMoistureLabels();
+            renderExtraInputs();
             if (!currentProduct && !PRODUCTS[preset]) {      // nothing chosen on the popup yet: show a blank tracker, not the first product's quantity
                 domCache.stdQtyInput.value = ''; updateQuantityTracker(); return;
             }
-            if (!PRODUCTS[preset]) preset = CFG.products[0] ? CFG.products[0].id : 'manual';
+            if (!PRODUCTS[preset]) preset = firstProductId();
             const prod = PRODUCTS[preset], isManual = !!prod.manual;
             const n = isManual ? CFG.manual.lots : prod.a.length;
-            if (domCache.acbInputs.a.length !== n || !document.getElementById(`lot${n}-a`)) buildAcbTable(n);
+            const nl = !isManual && !!prod.noLot;
+            if (domCache.acbInputs.a.length !== n || !document.getElementById(`lot${n}-a`) || acbNoLot !== nl) buildAcbTable(n, nl);
 
             if (isManual) {
                 // Manual mode: A and C both come from the setup card; table cells follow them
                 const aVal = domCache.stdQtyInput.value || '';
                 const cVal = domCache.stdCInput.value || '';
                 domCache.acbInputs.a.forEach(input => {
-                    input.value = aVal; input.readOnly = true;
+                    input.value = aVal; input.readOnly = false;
                     input.classList.remove('acb-prefilled', 'acb-manual-input', 'edited');
                     if (aVal) input.classList.add('acb-manual-input');
                     input.placeholder = 'A';
                 });
                 domCache.acbInputs.c.forEach(input => {
-                    input.value = cVal; input.readOnly = true;
+                    input.value = cVal; input.readOnly = false;
                     input.classList.remove('acb-prefilled', 'acb-manual-input', 'edited');
                     if (cVal) input.classList.add('acb-manual-input');
                     input.placeholder = 'C';
@@ -2445,7 +2606,13 @@
             const drugSelector = document.getElementById('drugSelector');
             drugSelector.addEventListener('change', () => { if (drugSelector.value) selectProduct(drugSelector.value); });
             const gateEl = document.getElementById('productGate'), gateSearch = document.getElementById('gateSearch'), gateSort = document.getElementById('gateSort');
-            gateEl.addEventListener('click', e => { const b = e.target.closest('.gate-btn'); if (b) selectProduct(b.dataset.product); });
+            gateEl.addEventListener('click', e => {
+                if (e.target.closest('#gateBack')) { gateBack(); return; }
+                const b = e.target.closest('.gate-btn'); if (!b) return;
+                if (b.dataset.next === 'strength') gateGo({ level: 'strength', pid: b.dataset.pid, sid: null });
+                else if (b.dataset.next === 'batch') gateGo({ level: 'batch', pid: b.dataset.pid, sid: b.dataset.sid });
+                else selectProduct(b.dataset.product);
+            });
             gateSearch.addEventListener('input', renderGateList);
             gateSort.addEventListener('change', () => { lsSet(SORT_KEY, gateSort.value); renderGateList(); });
             // Keyboard: type to filter, ↑/↓ to move, Enter to pick (from the search box Enter picks the first match), Esc clears the search
@@ -2460,10 +2627,12 @@
                 } else if (e.key === 'Enter' && document.activeElement === gateSearch) {
                     // Enter never picks silently: one match = pick it; several = move to the first so it is visible; nothing typed = do nothing
                     const found = document.querySelectorAll('#gateList .gate-btn');
-                    if (gateSearch.value.trim() && found.length) { e.preventDefault(); if (found.length === 1) selectProduct(found[0].dataset.product); else found[0].focus(); }
+                    if (gateSearch.value.trim() && found.length) { e.preventDefault(); if (found.length === 1) found[0].click(); else found[0].focus(); }
                     else e.preventDefault();
                 } else if (e.key === 'Escape' && gateSearch.value) {
                     e.preventDefault(); gateSearch.value = ''; renderGateList();
+                } else if (e.key === 'Escape' && gateLv.level !== 'product') {
+                    e.preventDefault(); gateBack();
                 }
             });
             openProductGate();
@@ -2478,10 +2647,11 @@
             const holdDays = document.getElementById('holdDays');
             holdDays.addEventListener('keydown', e => { if (['e', 'E', '+', '-', '.', ','].includes(e.key)) e.preventDefault(); });
             holdDays.addEventListener('input', () => {
+                holdDays.dataset.touched = '1';
                 if (holdDays.value !== '' && parseInt(holdDays.value, 10) > 3650) holdDays.value = '3650';
                 updateHoldPeriod();
             });
-            holdDays.addEventListener('blur', () => { if (!(parseInt(holdDays.value, 10) >= 1)) { holdDays.value = '15'; updateHoldPeriod(); } });
+            holdDays.addEventListener('blur', () => { if (!(parseInt(holdDays.value, 10) >= 1)) { holdDays.value = String((CFG && CFG.ui && CFG.ui.holdDays) || 15); updateHoldPeriod(); } });
             updateHoldPeriod();
             document.getElementById('printBtn').addEventListener('click', printWithCheck);
             document.getElementById('infoBtn').addEventListener('click', showInfo);

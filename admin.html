@@ -106,6 +106,13 @@ main { padding:0 16px 40px; max-width:1180px; margin:0 auto; }
 .toast { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); background:#1f2933; color:#fff; padding:10px 16px; border-radius:10px; opacity:0; pointer-events:none; z-index:80; max-width:92vw; }
 .toast.show { opacity:1; } .toast.ok { background:#137333; } .toast.bad { background:var(--bad); }
 
+.sbox { border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-top:12px; background:#fff; }
+.bbox { border-top:1px dashed var(--line); margin-top:12px; padding-top:10px; }
+.xrow { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:8px; }
+.xkey { font-weight:700; min-width:26px; text-align:center; border:1px solid var(--line); border-radius:6px; padding:4px 8px; background:#f7f9fa; }
+.xrow input { margin-top:0; max-width:220px; } .xrow input.sm { max-width:110px; }
+.tgl-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:0 18px; }
+.tgl-grid .switch { margin:5px 0; font-size:14px; }
 </style>
 </head>
 <body>
@@ -164,6 +171,7 @@ main { padding:0 16px 40px; max-width:1180px; margin:0 auto; }
     layout: null,
     styles: {},
     src: null,
+    hide: [],
     fixed: { footer: true, tag: true, tagSide: 'right' },
     ui: {
       pageTitle: 'NIR8 Calculators',
@@ -182,7 +190,8 @@ main { padding:0 16px 40px; max-width:1180px; margin:0 auto; }
       gateMaxH: 80,
       gateRow: 'normal',
       menuWidth: 0,
-      selSize: 'normal'
+      selSize: 'normal',
+      holdDays: 15
     }
   };
 
@@ -193,7 +202,7 @@ main { padding:0 16px 40px; max-width:1180px; margin:0 auto; }
   // token: {t:'var',v:'Q'} {t:'num',v:'100'} {t:'op',v:'*'} {t:'lp'} {t:'rp'}
   function tokenize(str) {
     const s = String(str || '').replace(/\s+/g, '');
-    const re = /([QWA])|(\d+(?:\.\d+)?)|([+\-*\/])|(\()|(\))/y;
+    const re = /([A-Z])|(\d+(?:\.\d+)?)|([+\-*\/])|(\()|(\))/y;
     const out = []; let pos = 0;
     while (pos < s.length) {
       re.lastIndex = pos; const m = re.exec(s);
@@ -223,7 +232,7 @@ main { padding:0 16px 40px; max-width:1180px; margin:0 auto; }
       const c = s[i];
       if (c === '-') { i++; return -factor(); }
       if (c === '(') { i++; const v = sum(); if (s[i] !== ')') fail('Missing )'); i++; return v; }
-      if (c === 'Q' || c === 'W' || c === 'A') { i++; return Number(vals[c]); }
+      if (c !== undefined && /[A-Z]/.test(c)) { i++; const x = vals[c]; return Number(x === undefined ? 2 : x); }   // letters other than Q, W, A are the admin's own extra inputs
       if (c !== undefined && /\d/.test(c)) return num();
       return fail(c === undefined ? 'Formula ends too early' : 'Unexpected "' + c + '"');
     }
@@ -236,13 +245,29 @@ main { padding:0 16px 40px; max-width:1180px; margin:0 auto; }
   // returns {ok, error, value}
   function checkFormula(expr, vals) {
     try {
-      if (!tokenize(expr)) return { ok: false, error: 'Only Q, W, A, numbers, + − × ÷ and brackets are allowed' };
+      if (!tokenize(expr)) return { ok: false, error: 'Only letters (Q, W, A or your own such as X), numbers, + − × ÷ and brackets are allowed' };
       const v = evaluate(expr, vals || { Q: 100, W: 5, A: 99 });
       if (!/Q/.test(expr)) return { ok: false, error: 'The formula must use Q (quantity)' };
       if (!Number.isFinite(v)) return { ok: false, error: 'Gives no valid number (division by zero?)' };
       return { ok: true, value: v };
     } catch (e) { return { ok: false, error: e.message }; }
   }
+
+  /* ───────────── Extra formula inputs + hideable page elements ───────────── */
+  // any letter other than Q, W, A in a formula becomes an input box on the website
+  function formulaVars(f) {
+    const set = new Set();
+    ['F1', 'F2', 'F3'].forEach((k) => String((f && f[k]) || '').toUpperCase().replace(/[A-Z]/g, (c) => { if (c !== 'Q' && c !== 'W' && c !== 'A') set.add(c); return c; }));
+    return [...set].sort();
+  }
+  // [group, [[key, label], …]] — the website maps each key to the element it hides; the rest of the page closes up the space
+  const ELEMENTS = [
+    ['Page blocks', [['spec', 'Formula & Std card'], ['input', 'Input card (Q, W, A, Calculate)'], ['steps', 'Calculation sheets'], ['acb', '(A+C)-B table']]],
+    ['Top bar', [['hamburger', 'Menu button ☰'], ['tabBar', 'Formula / (A+C)-B tabs'], ['productPicker', 'Product dropdown'], ['tracker', 'Dispensed / Remaining tracker']]],
+    ['Input card', [['qField', 'Quantity (Q) box'], ['waterField', 'Water % / LOD box'], ['assayField', 'Assay % box'], ['btnF1', 'Calculate F1 button'], ['btnF2', 'Calculate F2 button'], ['btnF3', 'Calculate F3 button']]],
+    ['Small items', [['specStd', 'Std qty pill on the formula card'], ['resetAcb', '(A+C)-B reset ↻ button'], ['printBtn', 'Print button 🖨️']]]
+  ];
+  const ELEMENT_KEYS = ELEMENTS.flatMap((g) => g[1].map((e) => e[0]));
 
   /* ───────────── Layout engine: rows of blocks that reflow, never overlap ───────────── */
   const rowSum = (row) => row.reduce((t, it) => t + it.w, 0);
@@ -351,7 +376,29 @@ main { padding:0 16px 40px; max-width:1180px; margin:0 auto; }
         const arr = (src) => Array.from({ length: lots }, (_, i) => num((src || [])[i], num((src || [])[0], 0)));
         const formulas = {};
         ['F1', 'F2', 'F3'].forEach((k) => { const f = p.formulas && String(p.formulas[k] || '').trim(); formulas[k] = f && checkFormula(f).ok ? f : STD[k]; });
-        prods.push({ id, name, formulas, moisture: p.moisture === 'lod' ? 'lod' : 'water', a: arr(p.a), c: arr(p.c) });
+        // strengths → batches (each batch has its own lot values)
+        const seenS = new Set(), strengths = [];
+        (Array.isArray(p.strengths) ? p.strengths : []).slice(0, 20).forEach((st) => {
+          const sname = String((st && st.name) || '').trim().slice(0, 30); if (!sname) return;
+          let sid = slug(st.id || sname); while (seenS.has(sid)) sid += '-2'; seenS.add(sid);
+          const seenB = new Set(), batches = [];
+          (Array.isArray(st.batches) ? st.batches : []).slice(0, 20).forEach((b, j) => {
+            if (!b || typeof b !== 'object') return;
+            let bid = String(b.id || 'b' + (j + 1)).toLowerCase().replace(/[^a-z0-9-]+/g, '').slice(0, 20) || 'b' + (j + 1); while (seenB.has(bid)) bid += 'x'; seenB.add(bid);
+            const withLot = b.withLot !== false, n = withLot ? clampInt(Array.isArray(b.a) ? b.a.length : 4, 1, MAXLOTS, 4) : 1;
+            const ar = (src) => Array.from({ length: n }, (_, i) => num((src || [])[i], num((src || [])[0], 0)));
+            batches.push({ id: bid, size: String(b.size == null ? '' : b.size).trim().slice(0, 30), market: String(b.market == null ? '' : b.market).trim().slice(0, 30), withLot, a: ar(b.a), c: ar(b.c) });
+          });
+          strengths.push({ id: sid, name: sname, batches });
+        });
+        const vars = formulaVars(formulas).map((k) => {
+          const o = (Array.isArray(p.vars) ? p.vars : []).find((v) => v && v.k === k) || {};
+          return { k, label: String(o.label || '').trim().slice(0, 30), def: o.def === '' || o.def == null || !Number.isFinite(Number(o.def)) ? '' : Number(o.def) };
+        });
+        let a = arr(p.a), c = arr(p.c);
+        const first = strengths.map((st) => st.batches[0]).find(Boolean);
+        if (first) { a = first.a.slice(); c = first.c.slice(); }   // keeps the Std qty used elsewhere in step with the first batch
+        prods.push({ id, name, formulas, moisture: p.moisture === 'lod' ? 'lod' : 'water', a, c, vars, strengths });
       });
       out.products = prods;
     }
@@ -361,6 +408,7 @@ main { padding:0 16px 40px; max-width:1180px; margin:0 auto; }
     out.styles = sanitizeStyles(raw.styles);
     out.src = null;
     if (raw.src && typeof raw.src === 'object' && typeof raw.src.mid === 'string' && raw.src.mid.length < 600000) { const k = (x) => Math.max(0, Math.min(2e6, parseInt(x) || 0)); out.src = { build: String(raw.src.build || '').slice(0, 40), p: k(raw.src.p), q: k(raw.src.q), mid: raw.src.mid }; }
+    out.hide = Array.isArray(raw.hide) ? raw.hide.filter((k, i, ar) => ELEMENT_KEYS.includes(k) && ar.indexOf(k) === i) : [];
     if (raw.fixed && typeof raw.fixed === 'object') {
       out.fixed.footer = raw.fixed.footer !== false; out.fixed.tag = raw.fixed.tag !== false;
       out.fixed.tagSide = raw.fixed.tagSide === 'left' ? 'left' : 'right';
@@ -386,6 +434,7 @@ main { padding:0 16px 40px; max-width:1180px; margin:0 auto; }
       out.ui.gateRow = ['compact', 'normal', 'large'].includes(u.gateRow) ? u.gateRow : d.gateRow;
       out.ui.menuWidth = Number(u.menuWidth) > 0 ? Math.round(num(u.menuWidth, 0, 300, 900)) : 0;
       out.ui.selSize = ['small', 'normal', 'large'].includes(u.selSize) ? u.selSize : d.selSize;
+      out.ui.holdDays = Math.round(num(u.holdDays, d.holdDays, 1, 3650));
     }
     return out;
   }
@@ -398,16 +447,29 @@ main { padding:0 16px 40px; max-width:1180px; margin:0 auto; }
       else if (names.has(nm.toLowerCase())) errs.push('Two products are called "' + nm + '".');
       names.add(nm.toLowerCase());
       ['F1', 'F2', 'F3'].forEach((k) => { const r = checkFormula(p.formulas[k]); if (!r.ok) errs.push(nm + ' · ' + k + ': ' + r.error); });
-      for (let i = 0; i < p.a.length; i++) {
-        if (!(Number(p.a[i]) > 0)) errs.push(nm + ' · Lot ' + (i + 1) + ': A must be above 0.');
-        if (!(Number(p.c[i]) >= 0) || p.c[i] === '' || p.c[i] === null) errs.push(nm + ' · Lot ' + (i + 1) + ': C is missing.');
-      }
+      const hide = cfg.hide || [], uses = (ch) => ['F1', 'F2', 'F3'].some((k) => new RegExp(ch).test(String(p.formulas[k]).toUpperCase()));
+      if (hide.includes('waterField') && uses('W')) errs.push(nm + ': a formula uses W but the Water % box is hidden (Page elements).');
+      if (hide.includes('assayField') && uses('A')) errs.push(nm + ': a formula uses A but the Assay % box is hidden (Page elements).');
+      const chk = (label, a, c, noLot) => { for (let i = 0; i < a.length; i++) {
+        const lb = label + (noLot ? '' : ' · Lot ' + (i + 1));
+        if (!(Number(a[i]) > 0)) errs.push(lb + ': A must be above 0.');
+        if (!(Number(c[i]) >= 0) || c[i] === '' || c[i] === null) errs.push(lb + ': C is missing.');
+      } };
+      if (p.strengths && p.strengths.length) {
+        const sn = new Set();
+        p.strengths.forEach((st) => {
+          if (sn.has(st.name.toLowerCase())) errs.push(nm + ': two strengths are called "' + st.name + '".'); sn.add(st.name.toLowerCase());
+          if (!st.batches.length) errs.push(nm + ' ' + st.name + ': add at least one batch size.');
+          st.batches.forEach((b, j) => chk(nm + ' ' + st.name + ' · batch ' + (b.size || j + 1), b.a, b.c, !b.withLot));
+        });
+      } else chk(nm, p.a, p.c, false);
     });
+    if ((cfg.hide || []).includes('qField')) errs.push('The Quantity (Q) box cannot be hidden — every formula uses Q.');
     if (!cfg.products.length && !cfg.manual.enabled) errs.push('Keep at least one product or enable Manual.');
     return errs;
   }
   function newProduct(name) {
-    return { id: slug(name), name, formulas: { ...STD }, moisture: 'water', a: [0, 0, 0, 0], c: [0, 0, 0, 0] };
+    return { id: slug(name), name, formulas: { ...STD }, moisture: 'water', a: [0, 0, 0, 0], c: [0, 0, 0, 0], vars: [], strengths: [] };
   }
   function resizeLots(p, n) {
     n = clampInt(n, 1, MAXLOTS, p.a.length);
@@ -420,7 +482,7 @@ main { padding:0 16px 40px; max-width:1180px; margin:0 auto; }
   const UI_LABELS = { pageTitle: 'Browser tab title', footerText: 'Footer text', helpBtnText: 'Help button text', tabFormula: 'Formula tab label',
     tabAcb: '(A+C)-B tab label', productGateTitle: 'Product selection title', showHoldPeriod: 'Hold time period card', holdTitle: 'Hold period title',
     qMax: 'Quantity (Q) max', waterMax: 'Water % max', assayMax: 'Assay % max', gateSearch: 'Popup search & sort', gateWidth: 'Popup width',
-    gateMaxH: 'Popup max height', gateRow: 'Popup row size', menuWidth: 'Top bar width', selSize: 'Top bar control size' };
+    gateMaxH: 'Popup max height', gateRow: 'Popup row size', menuWidth: 'Top bar width', selSize: 'Top bar control size', holdDays: 'Default hold days' };
   const FIXED_LABELS = { footer: 'Footer bar', tag: 'Write us tag', tagSide: 'Write us tag side' };
   const same = (x, y) => JSON.stringify(x === undefined ? null : x) === JSON.stringify(y === undefined ? null : y);
   const show = (v) => {
@@ -447,6 +509,7 @@ main { padding:0 16px 40px; max-width:1180px; margin:0 auto; }
     new Set([...Object.keys(a.ui || {}), ...Object.keys(b.ui || {})]).forEach((k) => cfgChange(['ui', k], UI_LABELS[k] || k, (a.ui || {})[k], (b.ui || {})[k]));
     cfgChange(['styles'], 'Visual edits', a.styles || {}, b.styles || {}, (v) => Object.keys(v || {}).length + ' edited element(s)');
     cfgChange(['src'], 'Page source (HTML editor)', a.src || null, b.src || null, (v) => (v ? 'edited' : 'original'));
+    cfgChange(['hide'], 'Hidden page elements', a.hide || [], b.hide || [], (v) => (v && v.length ? v.length + ' hidden' : 'none hidden'));
     cfgChange(['layout'], 'Page layout', a.layout, b.layout, (v) => (v ? 'custom layout' : 'standard layout'));
 
     const A = a.products || [], B = b.products || [], idsA = A.map((p) => p.id), idsB = B.map((p) => p.id);
@@ -460,13 +523,16 @@ main { padding:0 16px 40px; max-width:1180px; margin:0 auto; }
       if (ma !== mb) add('moisture', undefined, nm + ' · water / LOD', ma, mb, { from: ma === 'lod' ? 'LOD %' : 'Water %', to: mb === 'lod' ? 'LOD %' : 'Water %' });
       ['F1', 'F2', 'F3'].forEach((k) => { if (pa.formulas[k] !== pb.formulas[k]) add(k, undefined, nm + ' · ' + k + ' formula', pa.formulas[k], pb.formulas[k]); });
       if (pa.a.length !== pb.a.length) add('lots', undefined, nm + ' · number of lots', { a: pa.a, c: pa.c }, { a: pb.a, c: pb.c }, { from: pa.a.length + ' lots', to: pb.a.length + ' lots' });
-      else ['a', 'c'].forEach((f) => pa[f].forEach((v, i) => { if (!same(v, pb[f][i])) add(f, i, nm + ' · Lot-' + ROMAN[i] + ' ' + f.toUpperCase() + (f === 'a' ? ' (Std API)' : ' (Std Excipient)'), v, pb[f][i]); }));
+      else if (!((pa.strengths || []).length || (pb.strengths || []).length)) ['a', 'c'].forEach((f) => pa[f].forEach((v, i) => { if (!same(v, pb[f][i])) add(f, i, nm + ' · Lot-' + ROMAN[i] + ' ' + f.toUpperCase() + (f === 'a' ? ' (Std API)' : ' (Std Excipient)'), v, pb[f][i]); }));
+      const cnt = (st) => { const L = st || []; return L.length ? L.length + ' strength(s), ' + L.reduce((t, x) => t + x.batches.length, 0) + ' batch(es)' : 'none'; };
+      if (!same(pa.strengths || [], pb.strengths || [])) add('strengths', undefined, nm + ' · strengths & batches', pa.strengths || [], pb.strengths || [], { from: cnt(pa.strengths), to: cnt(pb.strengths) });
+      if (!same(pa.vars || [], pb.vars || [])) add('vars', undefined, nm + ' · extra inputs', pa.vars || [], pb.vars || [], { from: (pa.vars || []).map((v) => v.k + (v.label ? ' ' + v.label : '')).join(', ') || 'none', to: (pb.vars || []).map((v) => v.k + (v.label ? ' ' + v.label : '')).join(', ') || 'none' });
     });
     const ca = idsA.filter((id) => idsB.includes(id)), cb = idsB.filter((id) => idsA.includes(id));
     if (!same(ca, cb)) out.push({ t: 'order', before: ca, after: cb, label: 'Product order', from: 'previous order', to: 'reordered' });
     return out;
   }
-  const readProd = (p, ch) => ch.field === 'name' ? p.name : ch.field === 'moisture' ? (p.moisture === 'lod' ? 'lod' : 'water') : /^F\d$/.test(ch.field) ? p.formulas[ch.field] : ch.field === 'lots' ? { a: p.a, c: p.c } : p[ch.field][ch.idx];
+  const readProd = (p, ch) => ch.field === 'name' ? p.name : ch.field === 'moisture' ? (p.moisture === 'lod' ? 'lod' : 'water') : /^F\d$/.test(ch.field) ? p.formulas[ch.field] : ch.field === 'lots' ? { a: p.a, c: p.c } : (ch.field === 'strengths' || ch.field === 'vars') ? (p[ch.field] || []) : p[ch.field][ch.idx];
   // true when the editor already holds the "before" value of this change
   function isReverted(cfg, ch) {
     switch (ch.t) {
@@ -488,6 +554,7 @@ main { padding:0 16px 40px; max-width:1180px; margin:0 auto; }
         else if (ch.field === 'moisture') p.moisture = ch.before;
         else if (/^F\d$/.test(ch.field)) p.formulas[ch.field] = ch.before;
         else if (ch.field === 'lots') { p.a = clone(ch.before.a); p.c = clone(ch.before.c); }
+        else if (ch.field === 'strengths' || ch.field === 'vars') p[ch.field] = clone(ch.before);
         else { if (ch.idx >= p[ch.field].length) return 'That lot no longer exists.'; p[ch.field][ch.idx] = ch.before; }
         return '';
       }
@@ -508,7 +575,7 @@ main { padding:0 16px 40px; max-width:1180px; margin:0 auto; }
   }
 
   const api = { diffConfig, isReverted, revertChange, COLS, MINW, MAXLOTS, BLOCKS, BLOCK_IDS, STD, DEFAULT_CONFIG, ROMAN, clone, clampInt, slug,
-    tokenize, toExpr, toPretty, evaluate, checkFormula, sanitizeStyles,
+    tokenize, toExpr, toPretty, evaluate, checkFormula, sanitizeStyles, formulaVars, ELEMENTS, ELEMENT_KEYS,
     rowSum, locate, defaultRows, fitRow, resizeBlock, setBlockHeight, moveBlock, sanitizeLayout,
     sanitizeConfig, validateForPublish, newProduct, resizeLots };
   root.NIR8Core = api;
@@ -576,14 +643,14 @@ main { padding:0 16px 40px; max-width:1180px; margin:0 auto; }
   }
 
   /* ───────── tabs ───────── */
-  const TABS = [['products', 'Products & formulas'], ['visual', 'Visual editor'], ['layout', 'Page layout'], ['options', 'Page options'], ['backups', 'Backups'], ['account', 'Account']];
+  const TABS = [['products', 'Products & formulas'], ['visual', 'Visual editor'], ['layout', 'Page layout'], ['elements', 'Page elements'], ['options', 'Page options'], ['backups', 'Backups'], ['account', 'Account']];
   function renderTabs() {
     const nav = $('tabs'); nav.textContent = '';
     TABS.forEach(([id, label]) => nav.append(h('button', { class: 'tab' + (S.tab === id ? ' on' : ''), type: 'button', onclick: () => { S.tab = id; renderTabs(); renderTab(); } }, label)));
   }
   function renderTab() {
     const root = $('tabBody'); root.textContent = '';
-    ({ products: renderProducts, visual: renderVisual, layout: renderLayout, options: renderOptions, backups: renderBackups, account: renderAccount })[S.tab](root);
+    ({ products: renderProducts, visual: renderVisual, layout: renderLayout, elements: renderElements, options: renderOptions, backups: renderBackups, account: renderAccount })[S.tab](root);
     $('banner').hidden = !S.defaultPw;
   }
 
@@ -609,7 +676,7 @@ main { padding:0 16px 40px; max-width:1180px; margin:0 auto; }
         } },
         h('span', { class: 'grip', title: 'Drag to reorder' }, '⠿'),
         h('span', { class: 'pname' }, p.name || '(unnamed)'),
-        h('span', { class: 'pmeta' }, p.a.length + ' lots'));
+        h('span', { class: 'pmeta' }, (p.strengths || []).length ? p.strengths.length + ' strengths' : p.a.length + ' lots'));
       list.append(item);
     });
     list.append(h('div', { class: 'pitem manual' + (S.sel === 'manual' ? ' on' : ''), onclick: () => { S.sel = 'manual'; renderTab(); } },
@@ -663,25 +730,6 @@ main { padding:0 16px 40px; max-width:1180px; margin:0 auto; }
     const nameIn = h('input', { id: 'pName', type: 'text', value: p.name, maxlength: 40, 'aria-label': 'Product name',
       oninput: (e) => { p.name = e.target.value; const it = document.querySelector('.pitem.on .pname'); if (it) it.textContent = p.name || '(unnamed)'; commit(false); },
       onchange: () => commit(false) });
-    // lots table
-    const head = h('tr', {}, h('th', {}, ''), p.a.map((_, i) => h('th', {}, 'Lot-' + C.ROMAN[i])), h('th', {}, 'Total'));
-    // Typing in Lot-I fills every lot; editing any other lot changes only that lot.
-    const inputRow = (arr, label) => {
-      const tot = h('td', { class: 'tot' }, fmt(sum(arr)));
-      const inputs = arr.map((v, i) => h('input', { type: 'number', step: '0.001', min: '0', value: v, 'aria-label': label + ' lot ' + (i + 1),
-        oninput: (e) => {
-          const val = e.target.value === '' ? '' : Number(e.target.value);
-          arr[i] = val;
-          if (i === 0) for (let j = 1; j < arr.length; j++) { arr[j] = val; inputs[j].value = e.target.value; }
-          tot.textContent = fmt(sum(arr)); commit(false);
-        }, onchange: () => commit(false) }));
-      return h('tr', {}, h('td', { class: 'rowlab' }, label), inputs.map((inp) => h('td', {}, inp)), tot);
-    };
-    const sum = (a) => a.reduce((t, v) => t + (Number(v) || 0), 0);
-    const fmt = (n) => (Math.round(n * 1000) / 1000).toFixed(3);
-    const table = h('div', { class: 'tscroll' }, h('table', { class: 'lots' },
-      h('thead', {}, head),
-      h('tbody', {}, inputRow(p.a, 'Std API qty (A) kg'), inputRow(p.c, 'Std Excipient qty (C) kg'))));
     main.append(
       h('div', { class: 'card' },
         h('div', { class: 'cardhead' }, h('b', {}, 'Product')),
@@ -691,24 +739,132 @@ main { padding:0 16px 40px; max-width:1180px; margin:0 auto; }
             h('option', { value: 'water', selected: p.moisture !== 'lod' }, 'Water %'),
             h('option', { value: 'lod', selected: p.moisture === 'lod' }, 'LOD % (loss on drying)')),
           h('span', { class: 'muted' }, 'Only changes the wording on the website (input box, formulas, verify pop-up). The formulas still use W.')),
-        h('div', { class: 'row gap mt' }, h('span', {}, 'Number of lots in the (A+C)-B table'),
+        (p.strengths || []).length ? null : h('div', { class: 'row gap mt' }, h('span', {}, 'Number of lots in the (A+C)-B table'),
           stepper(p.a.length, 1, C.MAXLOTS, (v) => { C.resizeLots(p, v); commit(); }, 'Lots'))),
-      h('div', { class: 'card' },
-        h('div', { class: 'cardhead' }, h('b', {}, 'Lot values'), h('span', { class: 'muted' }, 'Lot-I fills every lot; edit another lot to make it different. A (Lot-I) is the Std Qty shown for this product.')),
-        table),
-      formulasCard(p));
+      (p.strengths || []).length ? strengthsCard(p) : h('div', { class: 'card' },
+        h('div', { class: 'cardhead' }, h('b', {}, 'Lot values'), h('span', { class: 'muted' }, 'Lot-I fills every lot; edit another lot to make it different.')),
+        lotsTable(p.a, p.c, false),
+        h('div', { class: 'row gap mt' }, h('button', { class: 'btn', type: 'button', onclick: () => {
+          p.strengths = [{ id: 's1', name: 'Strength 1', batches: [{ id: 'b1', size: '', market: '', withLot: true, a: p.a.slice(), c: p.c.slice() }] }]; commit();
+        } }, 'Use strengths (e.g. 250 mg, 500 mg)'), h('span', { class: 'muted' }, 'Staff then pick product → strength → batch size.'))),
+      formulasCard(p),
+      extrasCard(p));
+  }
+
+  /* ───────── lot table (shared by plain products and batches) ───────── */
+  function lotsTable(a, c, single) {
+    const sum = (x) => x.reduce((t, v) => t + (Number(v) || 0), 0);
+    const fmt = (n) => (Math.round(n * 1000) / 1000).toFixed(3);
+    const head = h('tr', {}, h('th', {}, ''), a.map((_, i) => h('th', {}, single ? 'Batch' : 'Lot-' + C.ROMAN[i])), single ? null : h('th', {}, 'Total'));
+    // Typing in Lot-I fills every lot; editing any other lot changes only that lot.
+    const row = (arr, label) => {
+      const tot = single ? null : h('td', { class: 'tot' }, fmt(sum(arr)));
+      const inputs = arr.map((v, i) => h('input', { type: 'number', step: '0.001', min: '0', value: v, 'aria-label': label + ' lot ' + (i + 1),
+        oninput: (e) => {
+          const val = e.target.value === '' ? '' : Number(e.target.value);
+          arr[i] = val;
+          if (i === 0) for (let j = 1; j < arr.length; j++) { arr[j] = val; inputs[j].value = e.target.value; }
+          if (tot) tot.textContent = fmt(sum(arr)); commit(false);
+        }, onchange: () => commit(false) }));
+      return h('tr', {}, h('td', { class: 'rowlab' }, label), inputs.map((inp) => h('td', {}, inp)), tot);
+    };
+    return h('div', { class: 'tscroll' }, h('table', { class: 'lots' }, h('thead', {}, head), h('tbody', {}, row(a, 'Std API qty (A) kg'), row(c, 'Std Excipient qty (C) kg'))));
+  }
+
+  /* ───────── strengths → batches ───────── */
+  function strengthsCard(p) {
+    const nextId = (list, base) => { let n = list.length + 1; while (list.some((x) => x.id === base + n)) n++; return base + n; };
+    const card = h('div', { class: 'card' },
+      h('div', { class: 'cardhead' }, h('b', {}, 'Strengths & batches'), h('span', { class: 'muted' }, 'staff pick product → strength → batch size')),
+      h('p', { class: 'muted' }, 'Each batch has its own A and C per lot. With lot = several lots in the (A+C)-B table; without lot = one column.'));
+    p.strengths.forEach((st, si) => {
+      const box = h('div', { class: 'sbox' },
+        h('div', { class: 'row gap wrap' },
+          h('input', { type: 'text', value: st.name, maxlength: 30, placeholder: 'Strength, e.g. 500 mg', 'aria-label': 'Strength name', style: 'flex:1;min-width:140px;font-weight:700', oninput: (e) => { st.name = e.target.value; commit(false); } }),
+          h('button', { class: 'btn tiny ghost', type: 'button', disabled: si === 0, onclick: () => { p.strengths.splice(si - 1, 0, p.strengths.splice(si, 1)[0]); commit(); } }, '↑'),
+          h('button', { class: 'btn tiny ghost', type: 'button', onclick: () => { const c2 = C.clone(st); c2.name = st.name + ' copy'; c2.id = nextId(p.strengths, 's'); p.strengths.splice(si + 1, 0, c2); commit(); } }, 'Duplicate'),
+          h('button', { class: 'btn tiny danger', type: 'button', onclick: () => { if (!confirm('Delete strength "' + (st.name || 'unnamed') + '" and its batches?')) return; p.strengths.splice(si, 1); commit(); } }, 'Delete')));
+      st.batches.forEach((b, bi) => {
+        const setLots = (n) => { n = Math.max(1, Math.min(C.MAXLOTS, n)); const grow = (arr) => Array.from({ length: n }, (_, i) => (i < arr.length ? arr[i] : arr[arr.length - 1] || 0)); b.a = grow(b.a); b.c = grow(b.c); };
+        box.append(h('div', { class: 'bbox' },
+          h('div', { class: 'row gap wrap' },
+            h('label', { class: 'field', style: 'margin:0' }, h('span', {}, 'Batch size'), h('input', { type: 'text', value: b.size, maxlength: 30, placeholder: 'e.g. 1000 kg', style: 'max-width:150px', oninput: (e) => { b.size = e.target.value; commit(false); } })),
+            h('label', { class: 'field', style: 'margin:0' }, h('span', {}, 'Market'), h('input', { type: 'text', value: b.market, maxlength: 30, placeholder: 'optional', style: 'max-width:150px', oninput: (e) => { b.market = e.target.value; commit(false); } })),
+            h('label', { class: 'switch', style: 'margin:18px 0 0' }, h('input', { type: 'checkbox', checked: b.withLot, onchange: (e) => { b.withLot = e.target.checked; if (b.withLot) setLots(4); else { b.a = [b.a[0] || 0]; b.c = [b.c[0] || 0]; } commit(); } }), h('span', {}, 'With lot')),
+            b.withLot ? h('span', { style: 'margin-top:18px' }, stepper(b.a.length, 1, C.MAXLOTS, (v) => { setLots(v); commit(); }, 'Lots')) : null,
+            h('span', { style: 'flex:1' }),
+            h('button', { class: 'btn tiny ghost', type: 'button', style: 'margin-top:18px', onclick: () => { const b2 = C.clone(b); b2.id = nextId(st.batches, 'b'); st.batches.splice(bi + 1, 0, b2); commit(); } }, 'Duplicate'),
+            h('button', { class: 'btn tiny danger', type: 'button', style: 'margin-top:18px', onclick: () => { st.batches.splice(bi, 1); commit(); } }, 'Delete')),
+          lotsTable(b.a, b.c, !b.withLot)));
+      });
+      box.append(h('div', { class: 'row gap mt' }, h('button', { class: 'btn tiny', type: 'button', onclick: () => {
+        const last = st.batches[st.batches.length - 1];
+        st.batches.push({ id: nextId(st.batches, 'b'), size: '', market: '', withLot: last ? last.withLot : true, a: last ? last.a.slice() : [0, 0, 0, 0], c: last ? last.c.slice() : [0, 0, 0, 0] }); commit();
+      } }, '+ Add batch size')));
+      card.append(box);
+    });
+    card.append(h('div', { class: 'row gap mt' },
+      h('button', { class: 'btn', type: 'button', onclick: () => { p.strengths.push({ id: nextId(p.strengths, 's'), name: 'Strength ' + (p.strengths.length + 1), batches: [{ id: 'b1', size: '', market: '', withLot: true, a: [0, 0, 0, 0], c: [0, 0, 0, 0] }] }); commit(); } }, '+ Add strength'),
+      h('button', { class: 'btn ghost danger', type: 'button', onclick: () => { if (!confirm('Remove all strengths? The product goes back to a single set of lot values.')) return; p.strengths = []; commit(); } }, 'Remove strengths')));
+    return card;
+  }
+
+  /* ───────── extra inputs: any letter besides Q, W, A used in a formula ───────── */
+  function syncVars(p) {
+    const old = p.vars || [], next = C.formulaVars(p.formulas).map((k) => old.find((v) => v.k === k) || { k, label: '', def: '' });
+    next.forEach((v) => { if (S.test[v.k] === undefined) S.test[v.k] = v.def === '' ? 10 : Number(v.def); });
+    if (JSON.stringify(next) === JSON.stringify(old)) return false;
+    p.vars = next; return true;
+  }
+  function extrasCard(p) { const card = h('div', { class: 'card', id: 'extrasBox' }); fillExtras(card, p); return card; }
+  function fillExtras(card, p) {
+    card.textContent = '';
+    card.append(h('div', { class: 'cardhead' }, h('b', {}, 'Extra inputs'), h('span', { class: 'muted' }, 'created automatically from your formulas')));
+    if (!(p.vars || []).length) { card.append(h('p', { class: 'muted' }, 'None yet. Use any other letter in a formula (for example X) and an input box for it appears here and on the website.')); return; }
+    card.append(h('p', { class: 'muted' }, 'The website shows one input box for each letter below, next to Q, W and A.'));
+    p.vars.forEach((v) => card.append(h('div', { class: 'xrow' },
+      h('span', { class: 'xkey' }, v.k),
+      h('input', { type: 'text', value: v.label, maxlength: 30, placeholder: 'Name shown, e.g. Dilution factor', 'aria-label': 'Name for ' + v.k, oninput: (e) => { v.label = e.target.value; commit(false); } }),
+      h('input', { class: 'sm', type: 'number', step: 'any', value: v.def, placeholder: 'Start value', 'aria-label': 'Start value for ' + v.k, oninput: (e) => { v.def = e.target.value === '' ? '' : Number(e.target.value); commit(false); } }))));
+  }
+  function redrawExtras(p) {
+    const box = $('extrasBox'); if (box) fillExtras(box, p);
+    const tb = document.querySelector('.testbar .xtest'); if (tb) fillTests(tb, p);
+  }
+  function fillTests(host, p) {
+    host.textContent = '';
+    (p.vars || []).forEach((v) => host.append(h('label', {}, v.k + ' ', h('input', { type: 'number', step: 'any', value: S.test[v.k], 'aria-label': 'Test ' + v.k,
+      oninput: (e) => { S.test[v.k] = Number(e.target.value) || 0; document.querySelectorAll('.fb').forEach((f) => f._refresh && f._refresh()); } }))));
+  }
+
+  /* ───────── PAGE ELEMENTS: switch off anything; the rest of the page closes up the space ───────── */
+  function renderElements(root) {
+    if (!Array.isArray(S.cfg.hide)) S.cfg.hide = [];
+    const hide = S.cfg.hide;
+    const card = h('div', { class: 'card' },
+      h('div', { class: 'cardhead' }, h('b', {}, 'Page elements'), h('span', { class: 'muted' }, 'switch off to remove from the website')),
+      h('p', { class: 'muted' }, 'A removed element disappears and its neighbours take the space. Use Preview to check. Text, colours, size and position of anything else are in the Visual editor.'));
+    C.ELEMENTS.forEach(([group, items]) => {
+      card.append(h('b', { class: 'small', style: 'display:block;margin-top:14px' }, group));
+      card.append(h('div', { class: 'tgl-grid' }, items.map(([k, label]) => h('label', { class: 'switch' },
+        h('input', { type: 'checkbox', checked: !hide.includes(k), onchange: (e) => { const i = hide.indexOf(k); if (e.target.checked && i >= 0) hide.splice(i, 1); else if (!e.target.checked && i < 0) hide.push(k); commit(false); } }),
+        h('span', {}, label)))));
+    });
+    card.append(h('div', { class: 'row gap mt' }, h('button', { class: 'btn ghost', type: 'button', onclick: () => { S.cfg.hide = []; commit(); } }, 'Show everything again')));
+    root.append(card);
   }
 
   /* ───────── formulas (typed as text) ───────── */
   const DESC = { F1: 'Standard quantity → dispense quantity', F2: 'Dispensed quantity → standard equivalent', F3: 'Remaining quantity → dispense quantity' };
   // accept the pretty symbols too (× ÷ −) and lower-case letters, so typing on a phone is easy
-  const normalize = (t) => String(t).replace(/×/g, '*').replace(/÷/g, '/').replace(/[−–—]/g, '-').replace(/[qwa]/g, (c) => c.toUpperCase());
+  const normalize = (t) => String(t).replace(/×/g, '*').replace(/÷/g, '/').replace(/[−–—]/g, '-').replace(/[a-z]/g, (c) => c.toUpperCase());
   function formulasCard(p) {
     const card = h('div', { class: 'card' },
-      h('div', { class: 'cardhead' }, h('b', {}, 'Formulas'), h('span', { class: 'muted' }, 'type using Q, W, A, numbers, + − × ÷ and ( ) — W is the Water % (or LOD % if this product uses LOD)')),
+      h('div', { class: 'cardhead' }, h('b', {}, 'Formulas'), h('span', { class: 'muted' }, 'use Q, W, A, numbers, + − × ÷ and ( ) — any other letter (e.g. X) becomes a new input box')),
       h('div', { class: 'testbar' }, h('b', {}, 'Test values'),
         ['Q', 'W', 'A'].map((k) => h('label', {}, (k === 'W' && p.moisture === 'lod' ? 'LOD' : k) + ' ', h('input', { type: 'number', step: 'any', value: S.test[k], 'aria-label': 'Test ' + k,
-          oninput: (e) => { S.test[k] = Number(e.target.value) || 0; document.querySelectorAll('.fb').forEach((f) => f._refresh && f._refresh()); } })))));
+          oninput: (e) => { S.test[k] = Number(e.target.value) || 0; document.querySelectorAll('.fb').forEach((f) => f._refresh && f._refresh()); } }))),
+        (() => { syncVars(p); const x = h('span', { class: 'xtest', style: 'display:contents' }); fillTests(x, p); return x; })()));
     ['F1', 'F2', 'F3'].forEach((k) => card.append(formulaEditor(p, k)));
     return card;
   }
@@ -725,12 +881,12 @@ main { padding:0 16px 40px; max-width:1180px; margin:0 auto; }
     input.addEventListener('input', () => {
       const norm = normalize(input.value);
       if (norm !== input.value) { const pos = input.selectionStart; input.value = norm; try { input.setSelectionRange(pos, pos); } catch {} }
-      p.formulas[key] = norm.replace(/\s+/g, ''); commit(false); refresh();
+      p.formulas[key] = norm.replace(/\s+/g, ''); const ch = syncVars(p); commit(false); refresh(); if (ch) redrawExtras(p);
     });
     wrap._refresh = refresh;
     wrap.append(
       h('div', { class: 'fb-head' }, h('b', {}, key), h('span', { class: 'muted' }, DESC[key]),
-        h('button', { type: 'button', class: 'btn tiny ghost', onclick: () => { p.formulas[key] = C.STD[key]; input.value = C.STD[key]; commit(false); refresh(); } }, 'Reset to standard')),
+        h('button', { type: 'button', class: 'btn tiny ghost', onclick: () => { p.formulas[key] = C.STD[key]; input.value = C.STD[key]; const ch = syncVars(p); commit(false); refresh(); if (ch) redrawExtras(p); } }, 'Reset to standard')),
       input, pretty, status);
     refresh();
     return wrap;
@@ -1000,6 +1156,7 @@ main { padding:0 16px 40px; max-width:1180px; margin:0 auto; }
         h('label', { class: 'field' }, h('span', {}, 'Formula tab label'), h('input', { type: 'text', value: u.tabFormula || '', maxlength: 24, onchange: setStr('tabFormula', 24) })),
         h('label', { class: 'field' }, h('span', {}, '(A+C)-B tab label'), h('input', { type: 'text', value: u.tabAcb || '', maxlength: 24, onchange: setStr('tabAcb', 24) })),
         h('label', { class: 'field' }, h('span', {}, 'Product selection title'), h('input', { type: 'text', value: u.productGateTitle || '', maxlength: 40, onchange: setStr('productGateTitle', 40) })),
+        h('label', { class: 'field' }, h('span', {}, 'Default hold days'), h('input', { type: 'number', min: 1, max: 3650, step: 1, value: u.holdDays, onchange: setSize('holdDays', 1, 3650) })),
         h('label', { class: 'field' }, h('span', {}, 'Hold period title'), h('input', { type: 'text', value: u.holdTitle || '', maxlength: 40, onchange: setStr('holdTitle', 40) })),
         h('p', { class: 'muted' }, 'Products, formulas and lot values are edited on the Products & formulas tab.')),
 
