@@ -72,7 +72,7 @@
             background: #f6f7f8;
             display: flex; justify-content: flex-start; align-items: center;
             min-height: 100vh; flex-direction: column;
-            padding: max(calc(120px + var(--menu-extra, 0px)), var(--menu-pad, 0px)) 10px 56px; text-align: center; margin: 0;
+            padding: var(--menu-pad, 90px) 10px 56px; text-align: center; margin: 0;
         }
 
         /* ── CALCULATOR ── */
@@ -94,30 +94,39 @@
         }
                 .tab-btn {
             flex: 1; background: transparent; color: #6b7480; border: none;
-            border-radius: 8px; padding: var(--tab-pad, 8px) 6px; font-size: var(--tab-fs, 13px); font-weight: 600;
+            border-radius: 8px; padding: var(--tab-pad, 6px) 8px; font-size: var(--tab-fs, 13px); font-weight: 600;
             font-family: "Inter", sans-serif; cursor: pointer; transition: background .2s ease, color .2s ease;
         }
         .tab-btn.active { background: #157347; color: #fff; }
         .tab-btn:not(.active):hover { background: #f2f6f3; color: #157347; }
         .input-group { margin-top: 8px; text-align: left; }
 
-        /* ── UPPER MENU CARD: fixed to top (like footer is fixed to bottom) ── */
+        /* ── TOP BAR: one slim full-width strip, fixed to the top. Tabs · product · dispensed/remaining · menu
+           sit left → right on one row; on phones it wraps to two rows. Order/shares come from Admin (--o-*, --w-*). ── */
         .menu-card {
-            position: fixed; top: 0; left: 50%; transform: translateX(-50%); z-index: 50;
-            width: 94%; max-width: var(--menu-w, 400px); margin: 0; padding: 6px 8px 8px;
-            background: rgba(255,255,255,.92); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
-            border: 1px solid rgba(20,40,60,.08); border-top: none;
-            border-radius: 0 0 14px 14px; box-shadow: 0 4px 16px rgba(20,40,60,.12);
+            position: fixed; top: 0; left: 0; right: 0; z-index: 50; box-sizing: border-box;
+            width: 100%; max-width: var(--menu-w, none); margin: 0 auto; padding: 5px 10px;
+            display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px;
+            background: rgba(255,255,255,.95); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+            border: 0; border-bottom: 1px solid rgba(20,40,60,.1); border-radius: 0; box-shadow: 0 2px 10px rgba(20,40,60,.1);
         }
-        .menu-card .tab-bar { width: 100%; max-width: none; margin: 0; padding: 0; border: none; background: transparent; }
-        .menu-controls { margin-top: 6px; padding: 0 3px 2px; text-align: left; }
-        .menu-row { display: flex; align-items: flex-end; gap: 8px; }
+        .menu-controls, .menu-row { display: contents; }
+        .menu-card .tab-bar { order: var(--o-tabs, 1); flex: var(--w-tabs, 2) 1 170px; min-width: 0; width: auto; max-width: none; margin: 0; padding: 0; border: none; background: transparent; }
         .mc { min-width: 0; }
-        .product-group { flex: 1.15; }
-        .mc-label { font-size: 10px; font-weight: 600; color: #767676; text-transform: uppercase; letter-spacing: .3px; margin: 0 0 2px; }
-        .product-group select { width: 100%; margin: 0; padding: var(--sel-pad, 7px) 4px; font-size: var(--sel-fs, 13px); text-align: left; }
-        .menu-card .qty-tracker-card { flex: 1.85; margin: 0; padding: 4px 6px; }
-        .menu-card .quantity-warning-banner { margin-top: 6px; }
+        .menu-card .product-group { order: var(--o-product, 2); flex: var(--w-product, 3) 1 150px; }
+        .mc-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+        .product-group select { width: 100%; margin: 0; padding: var(--sel-pad, 5px) 4px; font-size: var(--sel-fs, 13px); text-align: left; }
+        .menu-card .qty-tracker-card { order: var(--o-tracker, 3); flex: var(--w-tracker, 3) 1 190px; min-width: 0; margin: 0; padding: 2px 8px; }
+        .menu-card .qty-tracker-item { gap: 0; }
+        .menu-card .qty-tracker-label { font-size: 9px; }
+        .menu-card .qty-tracker-value { font-size: 13px; line-height: 1.25; }
+        .menu-card .hamburger-btn { order: 5; position: static; flex: none; width: 34px; height: 34px; font-size: 16px; box-shadow: none; margin-left: auto; z-index: auto; }
+        .menu-card .quantity-warning-banner, .menu-card .lot-std-row, .menu-card .lot-assign-panel, .menu-card #manualStdRow { order: 9; flex: 1 1 100%; margin: 0; }
+        /* Admin → Page options → "Keep the bar fixed" off: the bar scrolls away with the page (menu button stays reachable) */
+        .bar-scroll .menu-card { position: relative; -webkit-backdrop-filter: none; backdrop-filter: none; padding-right: 52px; }
+        .bar-scroll .menu-card .hamburger-btn { position: fixed; top: 8px; right: 10px; z-index: 20030; margin: 0; box-shadow: 0 2px 10px rgba(0,0,0,.12); }
+        .bar-scroll body { padding-top: 0 !important; }
+        .bar-scroll .fab-container { top: 56px; }
         .menu-card .lot-assign-panel { margin-top: 6px; padding: 6px; }
         .menu-card .lot-assign-panel select { margin: 0; width: 100%; padding: 8px; }
         .menu-card #manualStdRow { margin-top: 6px; gap: 8px; }
@@ -486,7 +495,7 @@
 
         /* ── FLOATING ACTION BUTTONS (hamburger contents) ── */
         .fab-container {
-            position: fixed; top: 70px; right: 12px; z-index: 20029;
+            position: fixed; top: calc(var(--menu-pad, 70px) - 4px); right: 12px; z-index: 20029;
             display: flex; flex-direction: column; gap: 10px;
             opacity: 0; pointer-events: none; transform: translateX(24px);
             transition: opacity .25s ease, transform .25s ease;
@@ -633,7 +642,12 @@
             /* ── FOOTER — drop out of the fixed layer on phones so it can never
                overlap content; it flows at the end of the page instead (pinned
                to the viewport bottom on short pages via margin-top:auto) ── */
-            body { padding-top: max(calc(110px + var(--menu-extra, 0px)), var(--menu-pad, 0px)); padding-bottom: 24px; }
+            body { padding-top: var(--menu-pad, 90px); padding-bottom: 24px; }
+            /* phones: row 1 = tabs + menu button, row 2 = product + dispensed/remaining (admin order still applies between those two) */
+            .menu-card .tab-bar { order: 1; flex: 1 1 calc(100% - 44px); }
+            .menu-card .hamburger-btn { order: 2; }
+            .menu-card .product-group { order: calc(var(--o-product, 2) + 2); flex: 1 1 38%; }
+            .menu-card .qty-tracker-card { order: calc(var(--o-tracker, 3) + 2); flex: 1.4 1 52%; }
             footer {
                 position: static; margin-top: auto; z-index: auto;
                 font-size: 11px; line-height: 1.4; padding: 7px 6px;
@@ -656,8 +670,6 @@
             input { font-size: 14px; }
             button { font-size: 13px; padding: 9px; }
             .qty-tracker-value { font-size: 14px; }
-            .menu-card { width: 100%; left: 0; right: 0; transform: none; max-width: none; border-radius: 0 0 12px 12px; }
-            .menu-card .tab-bar { width: auto; margin-right: 52px; }   /* hamburger floats over the card's right end */
             /* Write-us pill: smaller on phones, clear of content/footer */
             .wu-dock { right: 8px; bottom: 16px; }
             .wu-pill { padding: 4px 8px; gap: 4px; font-size: 13px; box-shadow: 0 1px 5px rgba(20,40,60,.14); }
@@ -669,11 +681,10 @@
            stays a centered column (better for reading/printing) rather than
            stretching full-width. ── */
         @media (min-width: 900px) {
-            body { padding-top: max(calc(130px + var(--menu-extra, 0px)), var(--menu-pad, 0px)); }
+            body { padding-top: var(--menu-pad, 70px); }
             .calculator-container:not(#acbCalculator) { max-width: 460px; padding: 14px 16px; }
             .formula-spec-card { max-width: 760px; padding: 8px 14px; }
             #formulaCalculator { max-width: 460px; }
-            .menu-card { max-width: var(--menu-w, 460px); }
             .hold-period-card { max-width: 460px; }
             .calculation-steps { max-width: 760px; }
         }
@@ -746,13 +757,12 @@
     <h1 class="sr-only">NIR8 Calculators – Pharmaceutical Assay &amp; Formula Calculator</h1>
     <noscript>JavaScript is required.</noscript>
 
-    <button class="hamburger-btn" id="hamburgerBtn" aria-label="Open menu" aria-expanded="false">☰</button>
-
     <div class="menu-card" id="menuCard">
     <div class="tab-bar" id="tabBar" role="tablist" aria-label="Calculators">
         <button type="button" class="tab-btn active" id="tabFormulaBtn" role="tab" aria-selected="true" aria-controls="formulaCalculator">Formula</button>
         <button type="button" class="tab-btn" id="tabAcbBtn" role="tab" aria-selected="false" aria-controls="acbCalculator">(A+C)-B</button>
     </div>
+    <button class="hamburger-btn" id="hamburgerBtn" aria-label="Open menu" aria-expanded="false">☰</button>
         <div class="menu-controls" id="menuControls">
             <div class="menu-row">
         <div class="mc product-group">
@@ -1117,7 +1127,10 @@
                 gateWidth: 380,        // product popup width, px
                 gateMaxH: 80,          // product popup max height, % of the screen (the list scrolls inside)
                 gateRow: 'normal',     // product row size: compact | normal | large
-                menuWidth: 0,          // top calculator/product selector width, px (0 = automatic)
+                menuWidth: 0,          // top bar max width, px (0 = full width)
+                barFixed: true,        // top bar stays fixed while scrolling
+                barOrder: 'tabs,product,tracker',
+                barWTabs: 2, barWProduct: 3, barWTracker: 3,   // share of the bar width
                 selSize: 'normal',     // top selector controls: small | normal | large
                 holdDays: 15           // default hold time, days
             }
@@ -1136,7 +1149,7 @@
             specStd: '#specStd', resetAcb: '#resetAcbBtn', printBtn: '#printBtn'
         };
         const HIDE_KEYS = Object.keys(HIDE_SEL);
-        const vid = (p, s, b) => `${p}~${s}~${b}`;          // id of one product + strength + batch choice
+        const vid = (p, b) => `${p}~${b}`;                  // id of one product + batch size choice
         function formulaVarsOf(f) {                          // letters other than Q, W, A in the formulas = the admin's extra inputs
             const set = new Set();
             ['F1', 'F2', 'F3'].forEach(k => String((f && f[k]) || '').toUpperCase().replace(/[A-Z]/g, c => { if (c !== 'Q' && c !== 'W' && c !== 'A') set.add(c); return c; }));
@@ -1203,27 +1216,23 @@
                             let ok = false; try { ok = !!f && !!validateFormulaText(f); } catch { ok = false; }
                             formulas[k] = ok ? f : STD_FORMULAS[k];
                         });
-                        const seenS = new Set(), strengths = [];
-                        (Array.isArray(p.strengths) ? p.strengths : []).slice(0, 20).forEach(st => {
-                            const sname = String((st && st.name) || '').trim().slice(0, 30); if (!sname) return;
-                            let sid = String(st.id || sname).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'strength';
-                            while (seenS.has(sid)) sid += '-2'; seenS.add(sid);
-                            const seenB = new Set(), batches = [];
-                            (Array.isArray(st.batches) ? st.batches : []).slice(0, 20).forEach((b, j) => {
-                                if (!b || typeof b !== 'object') return;
-                                let bid = String(b.id || 'b' + (j + 1)).toLowerCase().replace(/[^a-z0-9-]+/g, '').slice(0, 20) || 'b' + (j + 1);
-                                while (seenB.has(bid)) bid += 'x'; seenB.add(bid);
-                                const withLot = b.withLot !== false, n = withLot ? clampInt(Array.isArray(b.a) ? b.a.length : 4, 1, 12, 4) : 1;
-                                const ar = src => Array.from({ length: n }, (_, i) => num((src || [])[i], num((src || [])[0], 0)));
-                                batches.push({ id: bid, size: String(b.size == null ? '' : b.size).trim().slice(0, 30), market: String(b.market == null ? '' : b.market).trim().slice(0, 30), withLot, a: ar(b.a), c: ar(b.c) });
-                            });
-                            strengths.push({ id: sid, name: sname, batches });
-                        });
+                        const seenB = new Set(), batches = [];
+                        const pushBatch = (b, j, prefix) => {
+                            if (!b || typeof b !== 'object' || batches.length >= 40) return;
+                            let bid = String(b.id || 'b' + (j + 1)).toLowerCase().replace(/[^a-z0-9-]+/g, '').slice(0, 20) || 'b' + (j + 1);
+                            while (seenB.has(bid)) bid += 'x'; seenB.add(bid);
+                            const withLot = b.withLot !== false, n = withLot ? clampInt(Array.isArray(b.a) ? b.a.length : 4, 1, 12, 4) : 1;
+                            const ar = src => Array.from({ length: n }, (_, i) => num((src || [])[i], num((src || [])[0], 0)));
+                            const sz = (prefix ? prefix + ' · ' : '') + String(b.size == null ? '' : b.size).trim();
+                            batches.push({ id: bid, size: sz.slice(0, 40), market: String(b.market == null ? '' : b.market).trim().slice(0, 30), withLot, a: ar(b.a), c: ar(b.c) });
+                        };
+                        (Array.isArray(p.batches) ? p.batches : []).forEach((b, j) => pushBatch(b, j, ''));
+                        if (!batches.length && Array.isArray(p.strengths)) p.strengths.forEach(st => (st && Array.isArray(st.batches) ? st.batches : []).forEach(b => pushBatch({ ...b, id: '' }, batches.length, String((st && st.name) || '').trim())));
                         const vars = formulaVarsOf(formulas).map(k => {
                             const o = (Array.isArray(p.vars) ? p.vars : []).find(v => v && v.k === k) || {};
                             return { k, label: String(o.label || '').trim().slice(0, 30), def: o.def === '' || o.def == null || !Number.isFinite(Number(o.def)) ? '' : Number(o.def) };
                         });
-                        prods.push({ id, name, formulas, moisture: p.moisture === 'lod' ? 'lod' : 'water', a: arr(p.a), c: arr(p.c), vars, strengths });
+                        prods.push({ id, name, formulas, moisture: p.moisture === 'lod' ? 'lod' : 'water', a: arr(p.a), c: arr(p.c), vars, batches });
                     });
                     out.products = prods;
                 }
@@ -1258,7 +1267,13 @@
                     out.ui.gateWidth = Math.round(num(u.gateWidth, d.gateWidth, 260, 720));
                     out.ui.gateMaxH = Math.round(num(u.gateMaxH, d.gateMaxH, 40, 95));
                     out.ui.gateRow = ['compact', 'normal', 'large'].includes(u.gateRow) ? u.gateRow : d.gateRow;
-                    out.ui.menuWidth = Number(u.menuWidth) > 0 ? Math.round(num(u.menuWidth, 0, 300, 900)) : 0;
+                    out.ui.menuWidth = Number(u.menuWidth) > 0 ? Math.round(num(u.menuWidth, 0, 300, 1600)) : 0;
+                    out.ui.barFixed = u.barFixed !== false;
+                    { const want = String(u.barOrder || '').split(','), all = ['tabs', 'product', 'tracker'];
+                      out.ui.barOrder = [...want.filter((k, i) => all.includes(k) && want.indexOf(k) === i), ...all.filter(k => !want.includes(k))].join(','); }
+                    out.ui.barWTabs = Math.round(num(u.barWTabs, d.barWTabs, 1, 9));
+                    out.ui.barWProduct = Math.round(num(u.barWProduct, d.barWProduct, 1, 9));
+                    out.ui.barWTracker = Math.round(num(u.barWTracker, d.barWTracker, 1, 9));
                     out.ui.selSize = ['small', 'normal', 'large'].includes(u.selSize) ? u.selSize : d.selSize;
                     out.ui.holdDays = Math.round(num(u.holdDays, d.holdDays, 1, 3650));
                 }
@@ -1270,10 +1285,10 @@
             PRODUCTS = {};
             CFG.products.forEach(p => {
                 const base = { formulas: p.formulas, moisture: p.moisture, vars: p.vars || [] };
-                if (p.strengths && p.strengths.length) {
-                    p.strengths.forEach(st => st.batches.forEach(b => {
-                        PRODUCTS[vid(p.id, st.id, b.id)] = { ...base, name: `${p.name} ${st.name}`, a: b.a, c: b.c, noLot: !b.withLot, size: b.size, market: b.market, parent: p.id };
-                    }));
+                if (p.batches && p.batches.length) {
+                    p.batches.forEach(b => {
+                        PRODUCTS[vid(p.id, b.id)] = { ...base, name: p.name, a: b.a, c: b.c, noLot: !b.withLot, size: b.size, market: b.market, parent: p.id };
+                    });
                 } else PRODUCTS[p.id] = { ...base, name: p.name, a: p.a, c: p.c };
             });
             if (CFG.manual.enabled) PRODUCTS.manual = { name: 'Manual', formulas: STD_FORMULAS, vars: [], manual: true };
@@ -1285,7 +1300,7 @@
         const lsGet = k => { try { return localStorage.getItem(k); } catch { return null; } };
         const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
         const GATE_SORTS = ['admin', 'az', 'za', 'recent'];
-        let gateLv = { level: 'product', pid: null, sid: null };   // which popup step is showing: product → strength → batch size
+        let gateLv = { level: 'product', pid: null };   // which popup step is showing: product → batch size
 
         function renderGateList() {
             const list = document.getElementById('gateList'), empty = document.getElementById('gateEmpty'),
@@ -1294,26 +1309,21 @@
                   back = document.getElementById('gateBack'), title = document.getElementById('gateTitle'),
                   foot = document.getElementById('gateFoot'), card = document.querySelector('.product-gate-card');
             const u = (CFG && CFG.ui) || DEFAULT_CONFIG.ui, last = lsGet(LAST_KEY) || '';
-            let P = gateLv.pid && CFG.products.find(x => x.id === gateLv.pid);
-            let ST = P && gateLv.sid && (P.strengths || []).find(x => x.id === gateLv.sid);
-            if (gateLv.level !== 'product' && !P) gateLv = { level: 'product', pid: null, sid: null };
-            if (gateLv.level === 'batch' && !ST) gateLv = { level: 'strength', pid: gateLv.pid, sid: null };
+            const P = gateLv.pid && CFG.products.find(x => x.id === gateLv.pid);
+            if (gateLv.level !== 'product' && !(P && P.batches && P.batches.length)) gateLv = { level: 'product', pid: null };
             const lvl = gateLv.level;
             back.hidden = lvl === 'product'; card.classList.toggle('stepped', lvl !== 'product');
             foot.hidden = lvl !== 'product';
             let all, noun;
             if (lvl === 'product') {
                 title.textContent = u.productGateTitle; noun = 'product';
-                all = CFG.products.map((p, i) => ({ name: p.name, i, pid: p.id, next: (p.strengths && p.strengths.length) ? 'strength' : '', product: p.id, last: last.split('~')[0] === p.id }));
-            } else if (lvl === 'strength') {
-                title.textContent = 'Select strength'; noun = 'strength'; document.getElementById('gateBackText').textContent = P.name;
-                all = (P.strengths || []).map((st, i) => ({ name: st.name, i, pid: P.id, sid: st.id, next: 'batch', last: last.startsWith(P.id + '~' + st.id + '~') }));
+                all = CFG.products.map((p, i) => ({ name: p.name, i, pid: p.id, next: (p.batches && p.batches.length) ? 'batch' : '', product: p.id, last: last.split('~')[0] === p.id }));
             } else {
-                title.textContent = 'Select batch size'; noun = 'batch size'; document.getElementById('gateBackText').textContent = `${P.name} ${ST.name}`;
-                all = ST.batches.map((b, i) => {
+                title.textContent = 'Select batch size'; noun = 'batch size'; document.getElementById('gateBackText').textContent = P.name;
+                all = P.batches.map((b, i) => {
                     const same = b.a.every(v => Number(v) === Number(b.a[0])), aTxt = same ? `${formatNumber(new Decimal(b.a[0]))} kg` : 'A varies by lot';
                     const sub = (b.withLot ? `With lot · ${b.a.length} lot${b.a.length === 1 ? '' : 's'}${same ? ' × ' + aTxt : ''}` : `Without lot · A ${aTxt}`) + (b.market ? ` · ${b.market}` : '');
-                    return { name: b.size || `Batch ${i + 1}`, sub, i, product: vid(P.id, ST.id, b.id), last: last === vid(P.id, ST.id, b.id) };
+                    return { name: b.size || `Batch ${i + 1}`, sub, i, product: vid(P.id, b.id), last: last === vid(P.id, b.id) };
                 });
             }
             tools.hidden = lvl !== 'product' || !u.gateSearch || all.length < 2;
@@ -1329,7 +1339,7 @@
             items.forEach(it => {
                 const b = document.createElement('button');
                 b.type = 'button'; b.className = 'gate-btn';
-                if (it.next) { b.dataset.next = it.next; b.dataset.pid = it.pid; if (it.sid) b.dataset.sid = it.sid; } else b.dataset.product = it.product;
+                if (it.next) { b.dataset.next = it.next; b.dataset.pid = it.pid; } else b.dataset.product = it.product;
                 const n = document.createElement('span'); n.className = 'gate-name'; n.textContent = it.name;
                 if (it.sub) { const sm = document.createElement('small'); sm.textContent = it.sub; n.appendChild(sm); }
                 b.appendChild(n);
@@ -1337,9 +1347,8 @@
                 if (it.next) { const c = document.createElement('span'); c.className = 'gate-chev'; c.textContent = '›'; c.setAttribute('aria-hidden', 'true'); b.appendChild(c); }
                 list.appendChild(b);
             });
-            empty.hidden = items.length > 0 || all.length === 0;
-            empty.textContent = all.length === 0 ? `No ${noun}s set up yet` : `No ${noun}s match your search`;
             empty.hidden = items.length > 0;
+            empty.textContent = all.length === 0 ? `No ${noun}s set up yet` : `No ${noun}s match your search`;
             count.hidden = all.length === 0;
             count.textContent = q ? `${items.length} of ${all.length}` : `${all.length} ${noun}${all.length === 1 ? '' : 's'}`;
         }
@@ -1348,10 +1357,7 @@
             renderGateList();
             const card = document.querySelector('.product-gate-card'); if (card) { card.tabIndex = -1; card.focus({ preventScroll: true }); }
         }
-        function gateBack() {
-            if (gateLv.level === 'batch') gateGo({ level: 'strength', pid: gateLv.pid, sid: null });
-            else if (gateLv.level === 'strength') gateGo({ level: 'product', pid: null, sid: null });
-        }
+        function gateBack() { if (gateLv.level !== 'product') gateGo({ level: 'product', pid: null }); }
 
         function rebuildProductUi() {
             const sel = document.getElementById('drugSelector');
@@ -1359,9 +1365,9 @@
             sel.textContent = '';
             const ph = new Option('Select product', '', true, true); ph.disabled = true; sel.add(ph);
             CFG.products.forEach(p => {
-                if (p.strengths && p.strengths.length) {
+                if (p.batches && p.batches.length) {
                     const g = document.createElement('optgroup'); g.label = p.name;
-                    p.strengths.forEach(st => st.batches.forEach((b, j) => g.appendChild(new Option(`${st.name} · ${b.size || 'Batch ' + (j + 1)}${b.market ? ' · ' + b.market : ''}`, vid(p.id, st.id, b.id)))));
+                    p.batches.forEach((b, j) => g.appendChild(new Option(`${b.size || 'Batch ' + (j + 1)}${b.market ? ' · ' + b.market : ''}`, vid(p.id, b.id))));
                     sel.add(g);
                 } else sel.add(new Option(p.name, p.id));
             });
@@ -1461,6 +1467,9 @@
             const gateCard = document.querySelector('.product-gate-card');
             if (gateCard) gateCard.style.setProperty('--gate-row', ({ compact: 40, normal: 48, large: 58 })[u.gateRow] + 'px');
             if (u.menuWidth > 0) rs.setProperty('--menu-w', u.menuWidth + 'px'); else rs.removeProperty('--menu-w');
+            String(u.barOrder || 'tabs,product,tracker').split(',').forEach((k, i) => rs.setProperty('--o-' + k, String(i + 1)));
+            rs.setProperty('--w-tabs', u.barWTabs); rs.setProperty('--w-product', u.barWProduct); rs.setProperty('--w-tracker', u.barWTracker);
+            document.documentElement.classList.toggle('bar-scroll', u.barFixed === false);
             const SZ = {
                 small: { '--sel-pad': '5px', '--sel-fs': '12px', '--tab-pad': '6px', '--tab-fs': '12px', '--menu-extra': '-8px' },
                 large: { '--sel-pad': '11px', '--sel-fs': '15px', '--tab-pad': '12px', '--tab-fs': '15px', '--menu-extra': '16px' }
@@ -1510,7 +1519,7 @@
         // keep the page content below its real height so nothing overlaps.
         function trackMenuHeight() {
             const mc = document.getElementById('menuCard'); if (!mc) return;
-            const set = () => document.documentElement.style.setProperty('--menu-pad', Math.ceil(mc.getBoundingClientRect().bottom + 10) + 'px');
+            const set = () => document.documentElement.style.setProperty('--menu-pad', Math.ceil(mc.getBoundingClientRect().bottom + 8) + 'px');
             set(); if (window.ResizeObserver) new ResizeObserver(set).observe(mc); window.addEventListener('resize', set);
         }
         function pathOf(el) {
@@ -1919,7 +1928,7 @@
         function openProductGate() {
             const gate = document.getElementById('productGate');
             // Ensure product buttons exist before showing the modal (avoids CLS)
-            gateLv = { level: 'product', pid: null, sid: null };
+            gateLv = { level: 'product', pid: null };
             if (!gate.querySelector('.gate-btn')) rebuildProductUi();
             document.getElementById('gateSearch').value = '';
             renderGateList();
@@ -2609,8 +2618,7 @@
             gateEl.addEventListener('click', e => {
                 if (e.target.closest('#gateBack')) { gateBack(); return; }
                 const b = e.target.closest('.gate-btn'); if (!b) return;
-                if (b.dataset.next === 'strength') gateGo({ level: 'strength', pid: b.dataset.pid, sid: null });
-                else if (b.dataset.next === 'batch') gateGo({ level: 'batch', pid: b.dataset.pid, sid: b.dataset.sid });
+                if (b.dataset.next === 'batch') gateGo({ level: 'batch', pid: b.dataset.pid });
                 else selectProduct(b.dataset.product);
             });
             gateSearch.addEventListener('input', renderGateList);
