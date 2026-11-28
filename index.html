@@ -628,6 +628,13 @@
         .gate-btn.brow .c-mkt:empty::before, .gate-btn.brow .c-lots:empty::before { content: '–'; color: #b4bcc4; }
         .gate-btn.brow .c-lots { font-weight: 600; }
         .gate-btn.brow:hover .c-mkt, .gate-btn.brow:hover .c-qty { color: #157347; }
+        .gate-btn.brow.last { box-shadow: inset 3px 0 0 #157347; background: #f6fbf8; }
+        .gate-btn.single { font-weight: 700; font-size: 15px; }
+        .gate-btn.single.last { box-shadow: inset 3px 0 0 #157347; background: #f6fbf8; }
+        .gate-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: 10px; padding: 8px 12px 6px; background: #e9f3ed; border-radius: 8px; color: #0f5132; }
+        .gate-head:first-child { margin-top: 2px; }
+        .gate-head .gh-name { font-size: 15px; font-weight: 800; letter-spacing: .2px; text-transform: uppercase; overflow-wrap: anywhere; }
+        .gate-head .gh-n { flex: none; font-size: 11px; font-weight: 600; color: #4f7a63; }
         #xvarRow { margin-top: 8px; } #xvarRow:empty { display: none; }
         .product-label { font-size: 12pt; font-weight: 600; text-align: center; flex: 1; }
         @media print { .formula-spec-card, #productGate, .toast, .menu-card { display: none !important; } }
@@ -966,6 +973,7 @@
                     <option value="az">Name A → Z</option>
                     <option value="za">Name Z → A</option>
                     <option value="recent">Last used first</option>
+                    <option value="used">Most used first</option>
                 </select>
             </div>
             <div class="gate-count" id="gateCount" aria-live="polite"></div>
@@ -1148,6 +1156,7 @@
                 gateWidth: 380,        // product popup width, px
                 gateMaxH: 80,          // product popup max height, % of the screen (the list scrolls inside)
                 gateRow: 'normal',     // product row size: compact | normal | large
+                batchSort: 'size',     // order of batch sizes under each product: size | lots | used
                 menuWidth: 0,          // top bar max width, px (0 = full width)
                 barFixed: true,        // top bar stays fixed while scrolling
                 barOrder: 'tabs,product,tracker',
@@ -1237,9 +1246,10 @@
                             let ok = false; try { ok = !!f && !!validateFormulaText(f); } catch { ok = false; }
                             formulas[k] = ok ? f : STD_FORMULAS[k];
                         });
-                        const seenB = new Set(), batches = [];
+                        const seenB = new Set(), batches = []; let hiddenB = 0;
                         const pushBatch = (b, j, prefix) => {
                             if (!b || typeof b !== 'object' || batches.length >= 40) return;
+                            if (b.hidden === true) { hiddenB++; return; }   // switched off in admin: not shown on the website
                             let bid = String(b.id || 'b' + (j + 1)).toLowerCase().replace(/[^a-z0-9-]+/g, '').slice(0, 20) || 'b' + (j + 1);
                             while (seenB.has(bid)) bid += 'x'; seenB.add(bid);
                             const withLot = b.withLot !== false, n = withLot ? clampInt(Array.isArray(b.a) ? b.a.length : 4, 1, 12, 4) : 1;
@@ -1253,6 +1263,7 @@
                             const o = (Array.isArray(p.vars) ? p.vars : []).find(v => v && v.k === k) || {};
                             return { k, label: String(o.label || '').trim().slice(0, 30), def: o.def === '' || o.def == null || !Number.isFinite(Number(o.def)) ? '' : Number(o.def) };
                         });
+                        if (p.hidden === true || (hiddenB && !batches.length)) return;   // hidden product, or every batch size of it is hidden
                         prods.push({ id, name, formulas, moisture: p.moisture === 'lod' ? 'lod' : 'water', a: arr(p.a), c: arr(p.c), vars, batches });
                     });
                     out.products = prods;
@@ -1288,6 +1299,7 @@
                     out.ui.gateWidth = Math.round(num(u.gateWidth, d.gateWidth, 260, 720));
                     out.ui.gateMaxH = Math.round(num(u.gateMaxH, d.gateMaxH, 40, 95));
                     out.ui.gateRow = ['compact', 'normal', 'large'].includes(u.gateRow) ? u.gateRow : d.gateRow;
+                    out.ui.batchSort = ['size', 'lots', 'used'].includes(u.batchSort) ? u.batchSort : d.batchSort;
                     out.ui.menuWidth = Number(u.menuWidth) > 0 ? Math.round(num(u.menuWidth, 0, 300, 1600)) : 0;
                     out.ui.barFixed = u.barFixed !== false;
                     { const want = String(u.barOrder || '').split(','), all = ['tabs', 'product', 'tracker'];
@@ -1320,13 +1332,24 @@
         const LAST_KEY = 'nir8_last_product', SORT_KEY = 'nir8_gate_sort';
         const lsGet = k => { try { return localStorage.getItem(k); } catch { return null; } };
         const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
-        const GATE_SORTS = ['admin', 'az', 'za', 'recent'];
+        const GATE_SORTS = ['admin', 'az', 'za', 'recent', 'used'];
+        const USE_KEY = 'nir8_use_count';
+        const getUse = () => { try { return JSON.parse(lsGet(USE_KEY)) || {}; } catch { return {}; } };
+        const bumpUse = k => { const u = getUse(); u[k] = (u[k] || 0) + 1; lsSet(USE_KEY, JSON.stringify(u)); };
         let gateLv = { level: 'product', pid: null };   // which popup step is showing: product → batch size
 
         // Batch sizes always list smallest → largest (the number inside "1456 KG"); ties: fewer lots first
         const sizeNum = t => { const m = String(t || '').replace(/,/g, '').match(/\d+(\.\d+)?/); return m ? parseFloat(m[0]) : Infinity; };
         const cmpNum = (x, y) => x === y ? 0 : (x < y ? -1 : 1);
-        const sortedBatches = p => (p.batches || []).slice().sort((x, y) => cmpNum(sizeNum(x.size), sizeNum(y.size)) || (x.a.length - y.a.length) || String(x.market).localeCompare(String(y.market)));
+        const lotCount = b => b.withLot ? b.a.length : 0;
+        const batchOrder = (p, mode, use) => {
+            const bySize = (x, y) => cmpNum(sizeNum(x.size), sizeNum(y.size)) || (lotCount(x) - lotCount(y)) || String(x.market).localeCompare(String(y.market));
+            const bs = (p.batches || []).slice();
+            if (mode === 'lots') return bs.sort((x, y) => (lotCount(x) - lotCount(y)) || bySize(x, y));
+            if (mode === 'used') return bs.sort((x, y) => ((use[vid(p.id, y.id)] || 0) - (use[vid(p.id, x.id)] || 0)) || bySize(x, y));
+            return bs.sort(bySize);
+        };
+        const sortedBatches = p => batchOrder(p, ((CFG && CFG.ui) || DEFAULT_CONFIG.ui).batchSort, getUse());
         const qtyPerLot = b => { const q = b.a.map(v => formatNumber(new Decimal(v))); return q.every(v => v === q[0]) ? q[0] : q.join(' / '); };
 
         function renderGateList() {
@@ -1334,55 +1357,57 @@
                   count = document.getElementById('gateCount'), search = document.getElementById('gateSearch'),
                   sortSel = document.getElementById('gateSort'), tools = document.getElementById('gateTools'),
                   back = document.getElementById('gateBack'), title = document.getElementById('gateTitle'),
-                  foot = document.getElementById('gateFoot'), card = document.querySelector('.product-gate-card');
-            const u = (CFG && CFG.ui) || DEFAULT_CONFIG.ui, last = lsGet(LAST_KEY) || '';
-            const P = gateLv.pid && CFG.products.find(x => x.id === gateLv.pid);
-            if (gateLv.level !== 'product' && !(P && P.batches && P.batches.length)) gateLv = { level: 'product', pid: null };
-            const lvl = gateLv.level;
-            back.hidden = lvl === 'product'; card.classList.toggle('stepped', lvl !== 'product');
-            foot.hidden = lvl !== 'product';
-            let all, noun;
-            const cols = document.getElementById('gateCols');
-            cols.hidden = lvl === 'product'; list.classList.toggle('grid', lvl === 'product');
-            if (lvl === 'product') {
-                title.textContent = u.productGateTitle; noun = 'product';
-                all = CFG.products.map((p, i) => ({ name: p.name, i, pid: p.id, next: (p.batches && p.batches.length) ? 'batch' : '', product: p.id,
-                    sub: (p.batches && p.batches.length) ? `${p.batches.length} batch size${p.batches.length === 1 ? '' : 's'}` : '', last: last.split('~')[0] === p.id }));
-            } else {
-                title.textContent = 'Select batch size'; noun = 'batch size'; document.getElementById('gateBackText').textContent = P.name;
-                all = sortedBatches(P).map((b, i) => ({ batch: b, name: b.size || `Batch ${i + 1}`, i, product: vid(P.id, b.id), last: last === vid(P.id, b.id) }));
-            }
-            tools.hidden = lvl !== 'product' || !u.gateSearch || all.length < 2;
+                  foot = document.getElementById('gateFoot'), card = document.querySelector('.product-gate-card'),
+                  cols = document.getElementById('gateCols');
+            const u = (CFG && CFG.ui) || DEFAULT_CONFIG.ui, last = lsGet(LAST_KEY) || '', use = getUse();
+            gateLv = { level: 'product', pid: null };
+            back.hidden = true; card.classList.add('stepped'); foot.hidden = false; list.classList.remove('grid');
+            title.textContent = u.productGateTitle;
+            const all = CFG.products.map((p, i) => ({ p, i, name: p.name, batches: batchOrder(p, u.batchSort, use),
+                last: last.split('~')[0] === p.id,
+                used: Object.keys(use).reduce((t, k) => t + (k === p.id || k.startsWith(p.id + '~') ? use[k] : 0), 0) }));
+            tools.hidden = !u.gateSearch || all.length < 2;
             const q = tools.hidden ? '' : (search.value || '').trim().toLowerCase();
             const mode = tools.hidden ? 'admin' : sortSel.value;
             const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
             const cmp = {
                 admin: (a, b) => a.i - b.i, az: byName, za: (a, b) => byName(b, a),
-                recent: (a, b) => (b.last - a.last) || a.i - b.i
+                recent: (a, b) => (b.last - a.last) || a.i - b.i, used: (a, b) => (b.used - a.used) || a.i - b.i
             }[mode] || ((a, b) => a.i - b.i);
-            const items = all.filter(it => !q || it.name.toLowerCase().includes(q)).sort(cmp);
+            const items = all.map(it => {
+                if (!q || it.name.toLowerCase().includes(q)) return it;
+                const m = it.batches.filter(b => `${b.size} ${b.market}`.toLowerCase().includes(q));
+                return m.length ? { ...it, batches: m } : null;
+            }).filter(Boolean).sort(cmp);
             list.textContent = '';
             const span = (cls, txt) => { const e = document.createElement('span'); e.className = cls; e.textContent = txt; return e; };
+            let nBatches = 0, anyBatched = false;
             items.forEach(it => {
-                const b = document.createElement('button');
-                b.type = 'button'; b.className = 'gate-btn';
-                if (it.next) { b.dataset.next = it.next; b.dataset.pid = it.pid; } else b.dataset.product = it.product;
-                if (it.batch) {
-                    const bt = it.batch; b.classList.add('brow');
-                    b.append(span('c-size', it.name), span('c-mkt', bt.market || ''), span('c-lots', bt.withLot ? String(bt.a.length) : ''), span('c-qty', qtyPerLot(bt)));
-                    if (it.last) b.title = 'Last used';
-                } else {
-                    const n = document.createElement('span'); n.className = 'gate-name'; n.textContent = it.name;
-                    if (it.sub) { const sm = document.createElement('small'); sm.textContent = it.sub; n.appendChild(sm); }
-                    b.appendChild(n);
-                    if (it.last && all.length > 1) { const t = document.createElement('span'); t.className = 'gate-last'; t.textContent = 'Last'; b.appendChild(t); }
+                const p = it.p;
+                if (!it.batches.length) {
+                    const b = document.createElement('button'); b.type = 'button'; b.className = 'gate-btn single' + (it.last ? ' last' : '');
+                    b.dataset.product = p.id; b.append(span('gate-name', it.name));
+                    if (it.last && all.length > 1) b.append(span('gate-last', 'Last'));
+                    list.appendChild(b); return;
                 }
-                list.appendChild(b);
+                anyBatched = true;
+                const h = document.createElement('div'); h.className = 'gate-head'; h.setAttribute('role', 'presentation');
+                h.append(span('gh-name', it.name), span('gh-n', `${it.batches.length} batch size${it.batches.length === 1 ? '' : 's'}`));
+                list.appendChild(h);
+                it.batches.forEach(bt => {
+                    nBatches++;
+                    const b = document.createElement('button'); b.type = 'button'; b.className = 'gate-btn brow';
+                    b.dataset.product = vid(p.id, bt.id); b.setAttribute('aria-label', `${it.name} ${bt.size}`);
+                    if (last === b.dataset.product) { b.classList.add('last'); b.title = 'Last used'; }
+                    b.append(span('c-size', bt.size || 'Batch'), span('c-mkt', bt.market || ''), span('c-lots', bt.withLot ? String(bt.a.length) : ''), span('c-qty', qtyPerLot(bt)));
+                    list.appendChild(b);
+                });
             });
+            cols.hidden = !anyBatched;
             empty.hidden = items.length > 0;
-            empty.textContent = all.length === 0 ? `No ${noun}s set up yet` : `No ${noun}s match your search`;
+            empty.textContent = all.length === 0 ? 'No products set up yet' : 'No products or batch sizes match your search';
             count.hidden = all.length === 0;
-            count.textContent = q ? `${items.length} of ${all.length}` : `${all.length} ${noun}${all.length === 1 ? '' : 's'}`;
+            count.textContent = q ? `${items.length} of ${all.length} products` : `${all.length} product${all.length === 1 ? '' : 's'}${nBatches ? ' · ' + nBatches + ' batch sizes' : ''}`;
         }
         function gateGo(next) {
             gateLv = next; document.getElementById('gateSearch').value = '';
@@ -1965,6 +1990,7 @@
             document.getElementById('gateSearch').value = '';
             renderGateList();
             gate.style.display = 'flex';
+            { const lr = gate.querySelector('.gate-btn.last'); if (lr) lr.scrollIntoView({ block: 'center' }); }   // open on the last-used batch
             // Focus after paint. Desktop: straight into search so you can type; touch devices: no keyboard pop-up.
             requestAnimationFrame(() => {
                 const search = document.getElementById('gateSearch');
@@ -1986,7 +2012,7 @@
                 clearAllCalculations();
             }
             currentProduct = val; sel.value = val;
-            if (val !== 'manual') lsSet(LAST_KEY, val);
+            if (val !== 'manual') { lsSet(LAST_KEY, val); bumpUse(val); }
             toggleManualStdRow(val);
             if (val === 'manual') { domCache.stdQtyInput.value = ''; domCache.stdCInput.value = ''; }
             applyDrugPreset(val);

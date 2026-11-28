@@ -122,6 +122,7 @@ table.btable { border-collapse:collapse; width:100%; min-width:760px; }
 .btable td input[type=text], .btable td input[type=number] { padding:7px 8px; }
 .btable tr.bad td { background:#fff6f5; }
 .btable td.acts { white-space:nowrap; text-align:right; } .btable td.acts .btn { margin-left:3px; }
+.btable tr.off td { opacity:.45; } .btable tr.off td.acts { opacity:1; }
 .btable tr.bdetail td { background:#f9fbf9; padding:8px 6px; }
 </style>
 </head>
@@ -199,6 +200,7 @@ table.btable { border-collapse:collapse; width:100%; min-width:760px; }
       gateWidth: 380,
       gateMaxH: 80,
       gateRow: 'normal',
+      batchSort: 'size',
       menuWidth: 0,
       selSize: 'normal',
       barFixed: true,
@@ -399,7 +401,7 @@ table.btable { border-collapse:collapse; width:100%; min-width:760px; }
           const withLot = b.withLot !== false, n = withLot ? clampInt(Array.isArray(b.a) ? b.a.length : 4, 1, MAXLOTS, 4) : 1;
           const ar = (src) => Array.from({ length: n }, (_, i) => num((src || [])[i], num((src || [])[0], 0)));
           const sz = (prefix ? prefix + ' · ' : '') + String(b.size == null ? '' : b.size).trim();
-          batches.push({ id: bid, size: sz.slice(0, 40), market: String(b.market == null ? '' : b.market).trim().slice(0, 30), withLot, a: ar(b.a), c: ar(b.c) });
+          batches.push({ id: bid, size: sz.slice(0, 40), market: String(b.market == null ? '' : b.market).trim().slice(0, 30), withLot, a: ar(b.a), c: ar(b.c), hidden: b.hidden === true });
         };
         (Array.isArray(p.batches) ? p.batches : []).forEach((b, j) => pushBatch(b, j, ''));
         if (!batches.length && Array.isArray(p.strengths)) p.strengths.forEach((st) => (st && Array.isArray(st.batches) ? st.batches : []).forEach((b) => pushBatch({ ...b, id: '' }, batches.length, String((st && st.name) || '').trim())));
@@ -410,7 +412,7 @@ table.btable { border-collapse:collapse; width:100%; min-width:760px; }
         let a = arr(p.a), c = arr(p.c);
         const first = batches[0];
         if (first) { a = first.a.slice(); c = first.c.slice(); }   // keeps the Std qty used elsewhere in step with the first batch
-        prods.push({ id, name, formulas, moisture: p.moisture === 'lod' ? 'lod' : 'water', a, c, vars, batches });
+        prods.push({ id, name, formulas, moisture: p.moisture === 'lod' ? 'lod' : 'water', a, c, vars, batches, hidden: p.hidden === true });
       });
       out.products = prods;
     }
@@ -444,6 +446,7 @@ table.btable { border-collapse:collapse; width:100%; min-width:760px; }
       out.ui.gateWidth = Math.round(num(u.gateWidth, d.gateWidth, 260, 720));
       out.ui.gateMaxH = Math.round(num(u.gateMaxH, d.gateMaxH, 40, 95));
       out.ui.gateRow = ['compact', 'normal', 'large'].includes(u.gateRow) ? u.gateRow : d.gateRow;
+      out.ui.batchSort = ['size', 'lots', 'used'].includes(u.batchSort) ? u.batchSort : d.batchSort;
       out.ui.menuWidth = Number(u.menuWidth) > 0 ? Math.round(num(u.menuWidth, 0, 300, 900)) : 0;
       out.ui.selSize = ['small', 'normal', 'large'].includes(u.selSize) ? u.selSize : d.selSize;
       out.ui.holdDays = Math.round(num(u.holdDays, d.holdDays, 1, 3650));
@@ -474,7 +477,7 @@ table.btable { border-collapse:collapse; width:100%; min-width:760px; }
         if (!(Number(c[i]) >= 0) || c[i] === '' || c[i] === null) errs.push(lb + ': C is missing.');
       } };
       if (p.batches && p.batches.length) {
-        p.batches.forEach((b, j) => chk(nm + ' · batch ' + (b.size || j + 1), b.a, b.c, !b.withLot));
+        p.batches.forEach((b, j) => { if (!b.hidden) chk(nm + ' · batch ' + (b.size || j + 1), b.a, b.c, !b.withLot); });
       } else chk(nm, p.a, p.c, false);
     });
     if ((cfg.hide || []).includes('qField')) errs.push('The Quantity (Q) box cannot be hidden — every formula uses Q.');
@@ -495,7 +498,7 @@ table.btable { border-collapse:collapse; width:100%; min-width:760px; }
   const UI_LABELS = { pageTitle: 'Browser tab title', footerText: 'Footer text', helpBtnText: 'Help button text', tabFormula: 'Formula tab label',
     tabAcb: '(A+C)-B tab label', productGateTitle: 'Product selection title', showHoldPeriod: 'Hold time period card', holdTitle: 'Hold period title',
     qMax: 'Quantity (Q) max', waterMax: 'Water % max', assayMax: 'Assay % max', gateSearch: 'Popup search & sort', gateWidth: 'Popup width',
-    gateMaxH: 'Popup max height', gateRow: 'Popup row size', menuWidth: 'Top bar max width', selSize: 'Top bar control size', barFixed: 'Top bar fixed to the top', barOrder: 'Top bar order', barWTabs: 'Top bar share · tabs', barWProduct: 'Top bar share · product', barWTracker: 'Top bar share · tracker', holdDays: 'Default hold days' };
+    gateMaxH: 'Popup max height', gateRow: 'Popup row size', batchSort: 'Batch size order', menuWidth: 'Top bar max width', selSize: 'Top bar control size', barFixed: 'Top bar fixed to the top', barOrder: 'Top bar order', barWTabs: 'Top bar share · tabs', barWProduct: 'Top bar share · product', barWTracker: 'Top bar share · tracker', holdDays: 'Default hold days' };
   const FIXED_LABELS = { footer: 'Footer bar', tag: 'Write us tag', tagSide: 'Write us tag side' };
   const same = (x, y) => JSON.stringify(x === undefined ? null : x) === JSON.stringify(y === undefined ? null : y);
   const show = (v) => {
@@ -688,8 +691,8 @@ table.btable { border-collapse:collapse; width:100%; min-width:760px; }
           const [mv] = S.cfg.products.splice(from, 1); S.cfg.products.splice(i, 0, mv); S.sel = i; commit();
         } },
         h('span', { class: 'grip', title: 'Drag to reorder' }, '⠿'),
-        h('span', { class: 'pname' }, p.name || '(unnamed)'),
-        h('span', { class: 'pmeta' }, (p.batches || []).length ? p.batches.length + ' batch sizes' : p.a.length + ' lots'));
+        h('span', { class: 'pname', style: p.hidden ? 'opacity:.5' : '' }, p.name || '(unnamed)'),
+        h('span', { class: 'pmeta' }, p.hidden ? 'hidden on site' : (p.batches || []).length ? p.batches.length + ' batch sizes' + ((p.batches || []).some((b) => b.hidden) ? ' · ' + p.batches.filter((b) => b.hidden).length + ' hidden' : '') : p.a.length + ' lots'));
       list.append(item);
     });
     list.append(h('div', { class: 'pitem manual' + (S.sel === 'manual' ? ' on' : ''), onclick: () => { S.sel = 'manual'; renderTab(); } },
@@ -700,6 +703,7 @@ table.btable { border-collapse:collapse; width:100%; min-width:760px; }
       h('div', { class: 'row gap' },
         h('button', { class: 'btn', type: 'button', onclick: addProduct }, '+ Add product'),
         h('button', { class: 'btn ghost', type: 'button', disabled: S.sel === 'manual', onclick: dupProduct }, 'Duplicate'),
+        h('button', { class: 'btn ghost', type: 'button', disabled: S.sel === 'manual' || !S.cfg.products[S.sel], onclick: () => { const p = S.cfg.products[S.sel]; if (p) { p.hidden = !p.hidden; commit(); } } }, (S.cfg.products[S.sel] && S.cfg.products[S.sel].hidden) ? 'Show on site' : 'Hide from site'),
         h('button', { class: 'btn danger', type: 'button', disabled: S.sel === 'manual', onclick: delProduct }, 'Delete')));
     const main = h('div', { class: 'pmain' });
     if (S.sel === 'manual') renderManual(main); else if (S.cfg.products[S.sel]) renderProductEditor(main, S.cfg.products[S.sel]); else main.append(h('div', { class: 'card empty' }, 'Add a product to get started.'));
@@ -797,7 +801,7 @@ table.btable { border-collapse:collapse; width:100%; min-width:760px; }
     const sortAsc = () => { p.batches.sort((x, y) => (sizeNum(x.size) === sizeNum(y.size) ? 0 : sizeNum(x.size) < sizeNum(y.size) ? -1 : 1) || x.a.length - y.a.length); commit(); toast('Sorted smallest → largest'); };
 
     const card = h('div', { class: 'card' },
-      h('div', { class: 'cardhead' }, h('b', {}, p.name + ' · batch sizes'), h('span', { class: 'muted' }, p.batches.length + ' listed · the website always shows them smallest first')),
+      h('div', { class: 'cardhead' }, h('b', {}, p.name + ' · batch sizes'), h('span', { class: 'muted' }, p.batches.length + ' listed · website order is set in Page options → Product selection popup')),
       h('div', { class: 'row gap wrap' },
         h('button', { class: 'btn', type: 'button', onclick: () => { p.batches.push(blank()); commit(); } }, '+ Add batch size'),
         h('button', { class: 'btn ghost', type: 'button', onclick: () => { S.paste = !S.paste; renderTab(); } }, 'Paste many'),
@@ -833,7 +837,7 @@ table.btable { border-collapse:collapse; width:100%; min-width:760px; }
       const cIn = h('input', { type: 'number', step: '0.001', min: '0', value: common(b.c), placeholder: 'varies', 'aria-label': 'C per lot, ' + (b.size || 'batch ' + (bi + 1)),
         oninput: (e) => { if (e.target.value !== '') fill(b.c, Number(e.target.value)); commit(false); }, onchange: after });
       const bad = !(b.a.every((v) => Number(v) > 0)) || b.c.some((v) => v === '' || v === null || !(Number(v) >= 0));
-      body.append(h('tr', { class: 'brow' + (bad ? ' bad' : '') },
+      body.append(h('tr', { class: 'brow' + (bad && !b.hidden ? ' bad' : '') + (b.hidden ? ' off' : '') },
         h('td', {}, h('input', { type: 'text', value: b.size, maxlength: 40, placeholder: 'e.g. 1456 kg', 'aria-label': 'Batch size', oninput: (e) => { b.size = e.target.value; commit(false); } })),
         h('td', {}, h('input', { type: 'text', value: b.market, maxlength: 30, placeholder: '–', 'aria-label': 'Market', oninput: (e) => { b.market = e.target.value; commit(false); } })),
         h('td', { class: 'ctr' }, b.withLot ? stepper(b.a.length, 1, C.MAXLOTS, (v) => { setLots(b, v); commit(); }, 'Lots') : h('span', { class: 'muted' }, '–')),
@@ -842,6 +846,7 @@ table.btable { border-collapse:collapse; width:100%; min-width:760px; }
           onchange: (e) => { b.withLot = !e.target.checked; if (b.withLot) setLots(b, 4); else { b.a = [b.a[0] || 0]; b.c = [b.c[0] || 0]; } commit(); } })),
         h('td', { class: 'acts' },
           h('button', { class: 'btn tiny ghost', type: 'button', title: 'Edit each lot separately', onclick: () => { S.open[key] = !open; renderTab(); } }, open ? 'Hide lots' : 'Lots'),
+          h('button', { class: 'btn tiny ghost', type: 'button', title: b.hidden ? 'Hidden on the website — click to show' : 'Hide on the website (data is kept)', onclick: () => { b.hidden = !b.hidden; commit(); } }, b.hidden ? 'Show' : 'Hide'),
           h('button', { class: 'btn tiny ghost', type: 'button', title: 'Move up', disabled: bi === 0, onclick: () => { p.batches.splice(bi - 1, 0, p.batches.splice(bi, 1)[0]); commit(); } }, '↑'),
           h('button', { class: 'btn tiny ghost', type: 'button', title: 'Duplicate', onclick: () => { const b2 = C.clone(b); b2.id = nextId(p.batches); p.batches.splice(bi + 1, 0, b2); commit(); } }, '⧉'),
           h('button', { class: 'btn tiny danger', type: 'button', title: 'Delete', onclick: () => { p.batches.splice(bi, 1); commit(); } }, '✕'))));
@@ -1214,6 +1219,8 @@ table.btable { border-collapse:collapse; width:100%; min-width:760px; }
       h('div', { class: 'card' },
         h('div', { class: 'cardhead' }, h('b', {}, 'Sizes'), h('span', { class: 'muted' }, 'use Preview to see the result')),
         h('b', { class: 'small' }, 'Product selection popup'),
+        h('label', { class: 'field' }, h('span', {}, 'Order of batch sizes under each product'), sizeSelect('batchSort', [['size', 'Batch size · smallest first'], ['lots', 'Number of lots · fewest first'], ['used', 'Most frequently used first (per device)']])),
+        h('p', { class: 'muted small' }, '"Most used" learns from what each person picks on their own phone or PC; batches never used yet fall back to smallest first.'),
         h('label', { class: 'switch' }, h('input', { type: 'checkbox', checked: u.gateSearch !== false, onchange: (e) => { u.gateSearch = e.target.checked; commit(false); } }), h('span', {}, 'Show search and sort in the popup')),
         h('div', { class: 'row gap wrap' },
           h('label', { class: 'field' }, h('span', {}, 'Width (px, 260–720)'), h('input', { type: 'number', min: 260, max: 720, step: 10, value: u.gateWidth, onchange: setSize('gateWidth', 260, 720) })),
