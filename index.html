@@ -1342,6 +1342,7 @@
         const USE_KEY = 'nir8_use_count';
         const getUse = () => { try { return JSON.parse(lsGet(USE_KEY)) || {}; } catch { return {}; } };
         const bumpUse = k => { const u = getUse(); u[k] = (u[k] || 0) + 1; lsSet(USE_KEY, JSON.stringify(u)); };
+        let cfgPending = false;   // true on a first visit (nothing cached) until the saved product list arrives, so the popup never flashes the built-in defaults
         let gateLv = { level: 'product', pid: null };   // which popup step is showing: product → batch size
 
         // Batch sizes always list smallest → largest (the number inside "1456 KG"); ties: fewer lots first
@@ -1366,6 +1367,11 @@
                   foot = document.getElementById('gateFoot'), card = document.querySelector('.product-gate-card'),
                   cols = document.getElementById('gateCols');
             const u = (CFG && CFG.ui) || DEFAULT_CONFIG.ui, last = lsGet(LAST_KEY) || '', use = getUse();
+            if (cfgPending) {   // first visit: wait for the real product list instead of showing the placeholder products
+                list.textContent = ''; cols.hidden = true; tools.hidden = true; count.hidden = true; back.hidden = true; card.classList.add('stepped');
+                title.textContent = ((CFG && CFG.ui) || DEFAULT_CONFIG.ui).productGateTitle;
+                empty.hidden = false; empty.textContent = 'Loading products…'; return;
+            }
             gateLv = { level: 'product', pid: null };
             back.hidden = true; card.classList.add('stepped'); foot.hidden = false; list.classList.remove('grid');
             title.textContent = u.productGateTitle;
@@ -2583,6 +2589,9 @@
             let cachedText = null; try { cachedText = localStorage.getItem(isPreview ? 'nir8_cfg_preview' : CFG_KEY); } catch {}
             let cachedRaw = null; try { cachedRaw = cachedText ? JSON.parse(cachedText) : null; } catch {}
             const cfgNow = sanitizeConfig(cachedRaw);
+            cfgPending = !cachedRaw && !isPreview;
+            const endPending = () => { if (cfgPending) { cfgPending = false; renderGateList(); } };
+            if (cfgPending) setTimeout(endPending, 6000);   // safety: if the network is down, fall back to the built-in list
             applyConfig(cfgNow);
             if (/[?&]edit=1(&|$)/.test(location.search)) initEditor();
             // Admin → HTML editor: a source patch made on this exact build replaces the page (once; the meta tag stops a loop)
@@ -2598,10 +2607,11 @@
                 b.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:20050;background:#b86e00;color:#fff;font:600 12px Inter,sans-serif;padding:5px 10px;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.25)';
                 document.body.appendChild(b);
             } else fetchRemoteConfigText().then(text => {
-                if (!text || text === cachedText) return;
-                let raw; try { raw = JSON.parse(text); } catch { return; }
+                if (!text || text === cachedText) { endPending(); return; }
+                let raw; try { raw = JSON.parse(text); } catch { endPending(); return; }
                 try { localStorage.setItem(CFG_KEY, text); } catch {}
-                if (!currentProduct) { applyConfig(sanitizeConfig(raw)); applyDrugPreset(''); }   // still on the product screen: update live
+                cfgPending = false;
+                if (!currentProduct) { applyConfig(sanitizeConfig(raw)); applyDrugPreset(''); } else renderGateList();   // still on the product screen: update live
                 // otherwise it takes effect on the next load, so a running batch is never disturbed
             });
             domCache.assayGroup.style.display = "none"; domCache.waterGroup.style.display = "none";
