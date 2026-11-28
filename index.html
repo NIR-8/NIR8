@@ -150,7 +150,7 @@
             flex: 1; min-width: 0;
         }
         .qty-tracker-label {
-            font-size: 10px; color: #767676; font-weight: 600;
+            font-size: 10px; color: #5b636d; font-weight: 600;
             text-transform: uppercase; letter-spacing: .3px;
         }
         .qty-tracker-value { font-size: 15px; font-weight: 700; color: #111; font-variant-numeric: tabular-nums; }
@@ -573,6 +573,8 @@
             width: min(var(--gate-w, 380px), 94vw); max-height: var(--gate-h, 80vh);
             background: #fff; border-radius: 14px; box-shadow: 0 12px 40px rgba(0,0,0,.25);
         }
+        #productGate.info-modal { align-items: flex-start; padding-top: 7vh; }   /* top-anchored: a longer list grows downward instead of moving the popup */
+        .product-gate-card { min-height: min(420px, var(--gate-h, 80vh)); }
         .product-gate-card h2 { margin: 0; padding: 18px 20px 10px; font-size: 17px; font-weight: 700; color: #1a1a1a; }
         .gate-tools { display: flex; gap: 8px; padding: 0 16px 8px; }
         .gate-tools[hidden] { display: none; }
@@ -582,7 +584,7 @@
         }
         .gate-tools input { flex: 1; min-width: 0; }
         .gate-tools select { flex: none; max-width: 44%; cursor: pointer; }
-        .gate-count { padding: 0 20px 6px; font-size: 11px; font-weight: 600; letter-spacing: .3px; text-transform: uppercase; color: #8a929c; }
+        .gate-count { padding: 0 20px 6px; font-size: 11px; font-weight: 600; letter-spacing: .3px; text-transform: uppercase; color: #5b636d; }
         .gate-list { position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 8px 6px; }
         .gate-btn {
             display: flex; align-items: center; gap: 10px; width: 100%; min-height: var(--gate-row); margin: 0; padding: 0 12px;
@@ -593,15 +595,15 @@
         .gate-btn:hover, .gate-btn:focus-visible { background: #f0f7f3; color: #157347; }
         .gate-btn:focus-visible { outline: 2px solid #157347; outline-offset: -2px; border-radius: 8px; }
         .gate-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .gate-name small { display: block; margin-top: 1px; font-size: 12px; font-weight: 400; color: #7a828c; white-space: normal; }
-        .gate-meta { flex: none; font-size: 12px; font-weight: 500; color: #7a828c; font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .gate-name small { display: block; margin-top: 1px; font-size: 12px; font-weight: 400; color: #5b636d; white-space: normal; }
+        .gate-meta { flex: none; font-size: 12px; font-weight: 500; color: #5b636d; font-variant-numeric: tabular-nums; white-space: nowrap; }
         .gate-last { flex: none; font-size: 10px; font-weight: 700; letter-spacing: .3px; text-transform: uppercase; color: #157347; background: #e6f4ea; padding: 2px 7px; border-radius: 10px; }
-        .gate-empty { padding: 22px 20px; text-align: center; font-size: 14px; color: #7a828c; }
+        .gate-empty { padding: 22px 20px; text-align: center; font-size: 14px; color: #5b636d; }
         .gate-empty[hidden] { display: none; }
         .gate-foot { border-top: 1px solid #e9edf1; padding: 4px 8px; background: #fafbfc; }
         .gate-foot:empty { display: none; }
         .gate-foot .gate-btn { border-bottom: none; padding: 6px 12px; }
-        .gate-foot .gate-btn.manual { justify-content: center; font-size: 13px; font-weight: 500; color: #7a828c; padding: 4px 12px; }
+        .gate-foot .gate-btn.manual { justify-content: center; font-size: 13px; font-weight: 500; color: #5b636d; padding: 4px 12px; }
         .gate-foot .gate-btn.manual small { display: none; }
         .gate-back { display: flex; align-items: center; gap: 6px; margin: 14px 16px 0; padding: 0; border: 0; background: none; color: #157347; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; max-width: calc(100% - 32px); }
         .gate-back[hidden] { display: none; }
@@ -619,7 +621,7 @@
         /* batch step = list view with column headings */
         .product-gate-card.stepped { width: min(max(var(--gate-w, 380px), 460px), 94vw); }
         .gate-cols, .gate-btn.brow { display: grid; grid-template-columns: minmax(0,1.15fr) minmax(0,.9fr) 42px minmax(0,1.5fr); gap: 8px; align-items: center; }
-        .gate-cols { padding: 6px 20px; margin: 0 8px; font-size: 11px; font-weight: 700; letter-spacing: .3px; text-transform: uppercase; color: #8a929c; border-top: 1px solid #e9edf1; border-bottom: 1px solid #e9edf1; background: #fafbfc; }
+        .gate-cols { padding: 6px 20px; margin: 0 8px; font-size: 11px; font-weight: 700; letter-spacing: .3px; text-transform: uppercase; color: #5b636d; border-top: 1px solid #e9edf1; border-bottom: 1px solid #e9edf1; background: #fafbfc; }
         .gate-cols[hidden] { display: none; }
         .gate-cols span:nth-child(3), .gate-btn.brow .c-lots { text-align: center; }
         .gate-btn.brow { min-height: 52px; padding: 6px 12px; font-size: 14px; }
@@ -633,12 +635,12 @@
         .gate-btn.single:first-child { margin-top: 2px; }
         .gate-btn.single:hover, .gate-btn.single:focus-visible { background: #d9ece1; color: #0f5132; }
         .gate-btn.single .gh-name { font-size: 15px; font-weight: 800; letter-spacing: .2px; text-transform: uppercase; overflow-wrap: anywhere; text-align: left; }
-        .gate-btn.single .gh-n { flex: none; font-size: 11px; font-weight: 600; color: #4f7a63; }
+        .gate-btn.single .gh-n { flex: none; font-size: 11px; font-weight: 600; color: #35604a; }
         .gate-btn.single.last { box-shadow: inset 3px 0 0 #157347; }
         .gate-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: 10px; padding: 8px 12px 6px; background: #e9f3ed; border-radius: 8px; color: #0f5132; }
         .gate-head:first-child { margin-top: 2px; }
         .gate-head .gh-name { font-size: 15px; font-weight: 800; letter-spacing: .2px; text-transform: uppercase; overflow-wrap: anywhere; }
-        .gate-head .gh-n { flex: none; font-size: 11px; font-weight: 600; color: #4f7a63; }
+        .gate-head .gh-n { flex: none; font-size: 11px; font-weight: 600; color: #35604a; }
         #xvarRow { margin-top: 8px; } #xvarRow:empty { display: none; }
         .product-label { font-size: 12pt; font-weight: 600; text-align: center; flex: 1; }
         @media print { .formula-spec-card, #productGate, .toast, .menu-card { display: none !important; } }
@@ -982,7 +984,7 @@
             </div>
             <div class="gate-count" id="gateCount" aria-live="polite"></div>
             <div class="gate-cols" id="gateCols" hidden><span>Batch size</span><span>Market</span><span>Lots</span><span>Qty / lot (kg)</span></div>
-            <div class="gate-list" id="gateList" role="list"></div>
+            <div class="gate-list" id="gateList"></div>
             <div class="gate-empty" id="gateEmpty" hidden>No products match your search</div>
             <div class="gate-foot" id="gateFoot"></div>
         </div>
@@ -1993,10 +1995,10 @@
             document.getElementById('gateSearch').value = '';
             renderGateList();
             gate.style.display = 'flex';
-            { const gl = document.getElementById('gateList'), lr = gl.querySelector('.gate-btn.last');   // open on the last-used batch (scrolls only the list, never the page)
-              if (lr) gl.scrollTop = Math.max(0, lr.offsetTop - (gl.clientHeight - lr.offsetHeight) / 2); }
             // Focus after paint. Desktop: straight into search so you can type; touch devices: no keyboard pop-up.
             requestAnimationFrame(() => {
+                { const gl = document.getElementById('gateList'), lr = gl.querySelector('.gate-btn.last');   // open on the last-used batch (scrolls only the list, never the page)
+                  if (lr) gl.scrollTop = Math.max(0, lr.offsetTop - (gl.clientHeight - lr.offsetHeight) / 2); }
                 const search = document.getElementById('gateSearch');
                 if (!search.closest('.gate-tools').hidden && matchMedia('(pointer: fine)').matches) search.focus({ preventScroll: true });
                 else { const card = gate.querySelector('.product-gate-card'); if (card) { card.tabIndex = -1; card.focus({ preventScroll: true }); } }   // focus the popup itself, never a product
