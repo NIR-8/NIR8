@@ -583,7 +583,7 @@
         .gate-tools input { flex: 1; min-width: 0; }
         .gate-tools select { flex: none; max-width: 44%; cursor: pointer; }
         .gate-count { padding: 0 20px 6px; font-size: 11px; font-weight: 600; letter-spacing: .3px; text-transform: uppercase; color: #8a929c; }
-        .gate-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 8px 6px; }
+        .gate-list { position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 8px 6px; }
         .gate-btn {
             display: flex; align-items: center; gap: 10px; width: 100%; min-height: var(--gate-row); margin: 0; padding: 0 12px;
             background: transparent; color: #1a1a1a; border: none; border-bottom: 1px solid #f1f3f5; border-radius: 0;
@@ -967,7 +967,7 @@
     </div>
 
     <div id="productGate" class="info-modal" role="dialog" aria-modal="true" aria-labelledby="gateTitle" style="display:none;z-index:20000">
-        <div class="product-gate-card">
+        <div class="product-gate-card stepped">
             <button type="button" class="gate-back" id="gateBack" hidden>‹ <span id="gateBackText"></span></button>
             <h2 id="gateTitle">Select product</h2>
             <div class="gate-tools" id="gateTools">
@@ -1993,11 +1993,12 @@
             document.getElementById('gateSearch').value = '';
             renderGateList();
             gate.style.display = 'flex';
-            { const lr = gate.querySelector('.gate-btn.last'); if (lr) lr.scrollIntoView({ block: 'center' }); }   // open on the last-used batch
+            { const gl = document.getElementById('gateList'), lr = gl.querySelector('.gate-btn.last');   // open on the last-used batch (scrolls only the list, never the page)
+              if (lr) gl.scrollTop = Math.max(0, lr.offsetTop - (gl.clientHeight - lr.offsetHeight) / 2); }
             // Focus after paint. Desktop: straight into search so you can type; touch devices: no keyboard pop-up.
             requestAnimationFrame(() => {
                 const search = document.getElementById('gateSearch');
-                if (!search.closest('.gate-tools').hidden && matchMedia('(pointer: fine)').matches) search.focus();
+                if (!search.closest('.gate-tools').hidden && matchMedia('(pointer: fine)').matches) search.focus({ preventScroll: true });
                 else { const card = gate.querySelector('.product-gate-card'); if (card) { card.tabIndex = -1; card.focus({ preventScroll: true }); } }   // focus the popup itself, never a product
             });
         }
