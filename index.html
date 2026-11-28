@@ -629,8 +629,12 @@
         .gate-btn.brow .c-lots { font-weight: 600; }
         .gate-btn.brow:hover .c-mkt, .gate-btn.brow:hover .c-qty { color: #157347; }
         .gate-btn.brow.last { box-shadow: inset 3px 0 0 #157347; background: #f6fbf8; }
-        .gate-btn.single { font-weight: 700; font-size: 15px; }
-        .gate-btn.single.last { box-shadow: inset 3px 0 0 #157347; background: #f6fbf8; }
+        .gate-btn.single { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; width: 100%; min-height: 0; margin-top: 10px; padding: 8px 12px 6px; background: #e9f3ed; color: #0f5132; border: none; border-radius: 8px; }
+        .gate-btn.single:first-child { margin-top: 2px; }
+        .gate-btn.single:hover, .gate-btn.single:focus-visible { background: #d9ece1; color: #0f5132; }
+        .gate-btn.single .gh-name { font-size: 15px; font-weight: 800; letter-spacing: .2px; text-transform: uppercase; overflow-wrap: anywhere; text-align: left; }
+        .gate-btn.single .gh-n { flex: none; font-size: 11px; font-weight: 600; color: #4f7a63; }
+        .gate-btn.single.last { box-shadow: inset 3px 0 0 #157347; }
         .gate-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: 10px; padding: 8px 12px 6px; background: #e9f3ed; border-radius: 8px; color: #0f5132; }
         .gate-head:first-child { margin-top: 2px; }
         .gate-head .gh-name { font-size: 15px; font-weight: 800; letter-spacing: .2px; text-transform: uppercase; overflow-wrap: anywhere; }
@@ -1386,8 +1390,7 @@
                 const p = it.p;
                 if (!it.batches.length) {
                     const b = document.createElement('button'); b.type = 'button'; b.className = 'gate-btn single' + (it.last ? ' last' : '');
-                    b.dataset.product = p.id; b.append(span('gate-name', it.name));
-                    if (it.last && all.length > 1) b.append(span('gate-last', 'Last'));
+                    b.dataset.product = p.id; b.append(span('gh-name', it.name), span('gh-n', it.last && all.length > 1 ? 'Last used · tap to select' : 'Tap to select'));
                     list.appendChild(b); return;
                 }
                 anyBatched = true;
