@@ -1117,6 +1117,7 @@
 
     function updateSimulatorUI() {
       const med = MEDICATIONS[activeMedIndex];
+      updateCaption(med);
       const btnBefore = $('btn-moa-before');
       const btnAfter = $('btn-moa-after');
       const statusBadge = $('moa-status-badge');
@@ -1625,7 +1626,61 @@
     });
 
     // ---- Background API (used by index.html) ----
-    const IDS = MEDICATIONS.map((m) => m.id);
+// ---- Explanation caption (what the model is showing) ----
+    const capStyle = document.createElement('style');
+    capStyle.textContent = `
+      #bgCaption { position: fixed; left: 10px; bottom: 72px; z-index: 8; box-sizing: border-box;
+        width: min(440px, calc(100vw - 84px)); max-height: 46vh; overflow-y: auto; padding: 10px 12px; border-radius: 12px;
+        background: rgba(8,15,29,.74); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+        border: 1px solid rgba(148,163,184,.25); box-shadow: 0 8px 24px rgba(0,0,0,.35);
+        color: #e2e8f0; font: 12.5px/1.45 Inter, system-ui, sans-serif; text-align: left; }
+      #bgCaption .bc-head b { font-size: 14px; color: #fff; }
+      #bgCaption .bc-class { color: #94a3b8; margin-left: 6px; font-size: 11.5px; }
+      #bgCaption .bc-row { display: flex; align-items: center; gap: 8px; margin: 6px 0 4px; flex-wrap: wrap; }
+      #bgCaption .bc-badge { font-size: 10.5px; font-weight: 700; letter-spacing: .05em; padding: 2px 8px; border-radius: 999px; }
+      #bgCaption .bc-badge.before { background: rgba(244,63,94,.22); color: #fda4af; }
+      #bgCaption .bc-badge.after { background: rgba(45,212,191,.2); color: #5eead4; }
+      #bgCaption .bc-target { color: #cbd5e1; font-size: 11.5px; }
+      #bgCaption p { margin: 0; }
+      #bgCaption .bc-more { margin-top: 8px; background: none; border: 0; padding: 4px 0; min-height: 28px; color: #7dd3fc; font: 600 12px Inter, system-ui, sans-serif; cursor: pointer; }
+      #bgCaption .bc-detail h4 { margin: 8px 0 2px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: #94a3b8; }
+      #bgCaption .bc-note { margin-top: 8px; font-size: 11px; color: #94a3b8; }
+      #bgCaption [hidden] { display: none; }
+      @media print { #bgCaption { display: none !important; } }`;
+    document.head.appendChild(capStyle);
+    const cap = document.createElement('div');
+    cap.id = 'bgCaption'; cap.hidden = true;
+    cap.innerHTML = '<div class="bc-head"><b class="bc-name"></b><span class="bc-class"></span></div>' +
+      '<div class="bc-row"><span class="bc-badge"></span><span class="bc-target"></span></div>' +
+      '<p class="bc-text"></p>' +
+      '<button type="button" class="bc-more" aria-expanded="false">More about this model ▾</button>' +
+      '<div class="bc-detail" hidden><h4>In simple words</h4><p class="bc-eli5"></p><h4>How it works</h4><p class="bc-clin"></p>' +
+      '<h4>Used for</h4><p class="bc-use"></p><h4>Watch for</h4><p class="bc-watch"></p>' +
+      '<p class="bc-note">Educational visualization only: simplified, not medical advice. Follow your prescriber and the product label.</p></div>';
+    document.body.appendChild(cap);
+    const capQ = (sel) => cap.querySelector(sel);
+    const capSet = (sel, v) => { const el = capQ(sel); if (el.textContent !== v) el.textContent = v; };
+    const capMore = capQ('.bc-more'), capDetail = capQ('.bc-detail');
+    capMore.addEventListener('click', () => {
+      const open = capDetail.hidden;
+      capDetail.hidden = !open;
+      capMore.setAttribute('aria-expanded', String(open));
+      capMore.textContent = open ? 'Show less ▴' : 'More about this model ▾';
+    });
+    function updateCaption(med) {
+      const f = FACTS[med.id] || { use: '', watch: '' };
+      capSet('.bc-name', med.name); capSet('.bc-class', med.drugClass);
+      const b = capQ('.bc-badge');
+      capSet('.bc-badge', isAfterDose ? 'WITH DRUG' : 'NO DRUG');
+      b.className = 'bc-badge ' + (isAfterDose ? 'after' : 'before');
+      capSet('.bc-target', 'Target: ' + med.targetSite);
+      capSet('.bc-text', isAfterDose ? med.afterText : med.beforeText);
+      capSet('.bc-eli5', med.eli5); capSet('.bc-clin', med.clinical);
+      capSet('.bc-use', f.use); capSet('.bc-watch', f.watch);
+    }
+
+    
+const IDS = MEDICATIONS.map((m) => m.id);
     renderer.domElement.style.pointerEvents = 'none';
     ISO.on = true;
     window.NIR8Anatomy = {
@@ -1636,12 +1691,12 @@
         TL.t = 0; TL.last = performance.now();
         selectDrug(i, true);
         camAnim.pos.sub(camAnim.target).multiplyScalar(1.0).add(camAnim.target); // pull back: it's a backdrop
-        webglContainer.classList.add('on');
+        webglContainer.classList.add('on'); cap.hidden = false;
         if (!BG.running) { BG.running = true; clock.getDelta(); if (!BG.raf) animate(); }
         return true;
       },
       hide() {
-        webglContainer.classList.remove('on');
+        webglContainer.classList.remove('on'); cap.hidden = true;
         BG.running = false;
       }
     };
