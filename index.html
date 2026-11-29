@@ -48,6 +48,9 @@
         }
     </style>
 
+    <script type="importmap">
+    { "imports": { "three": "/assets/js/three/three.module.min.js", "three/addons/": "/assets/js/three/addons/" } }
+    </script>
     <script defer src="/assets/js/decimal.min.js"></script>
 
     <style>
@@ -69,7 +72,7 @@
         /* ── BODY ── */
         body {
             font-family: "Inter", sans-serif;
-            background: #f6f7f8;
+            background: transparent;
             display: flex; justify-content: flex-start; align-items: center;
             min-height: 100vh; flex-direction: column;
             padding: var(--menu-pad, 90px) 10px 56px; text-align: center; margin: 0;
@@ -785,8 +788,41 @@
             .calculation-entry .calc-result { margin-top: 30px; padding-top: 16px; }
         }
     </style>
+
+    <style id="bgTheme">
+        /* ── ANIMATED BACKDROP: calm gradient always; 3D product model fades in over it ── */
+        html { background: #050b16; }
+        #bgGradient {
+            position: fixed; inset: 0; z-index: -2; pointer-events: none;
+            background:
+                radial-gradient(900px 700px at 25% 20%, rgba(32,110,150,.55), transparent 70%),
+                radial-gradient(800px 700px at 80% 85%, rgba(20,120,100,.40), transparent 70%),
+                linear-gradient(160deg, #0a1d33 0%, #08162a 55%, #050b16 100%);
+            background-size: 140% 140%, 140% 140%, 100% 100%;
+            animation: bgDrift 45s ease-in-out infinite alternate;
+        }
+        @keyframes bgDrift { from { background-position: 0% 0%, 100% 100%, 0 0; } to { background-position: 100% 60%, 0% 20%, 0 0; } }
+        #bgStage { position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 0; transition: opacity .9s ease; }
+        #bgStage.on { opacity: 1; }
+        #bgStage canvas { display: block; width: 100%; height: 100%; pointer-events: none; }
+        @media (prefers-reduced-motion: reduce) { #bgGradient { animation: none; } }
+
+        /* frosted-glass cards so the model shows through (calculation sheets stay white paper) */
+        .calculator-container, .formula-spec-card {
+            background: rgba(255,255,255,.80);
+            -webkit-backdrop-filter: blur(14px) saturate(1.15); backdrop-filter: blur(14px) saturate(1.15);
+            border: 1px solid rgba(255,255,255,.35);
+        }
+        .formula-spec-card { border-left: 4px solid #157347; }
+        .formula-spec-card.is-manual { border-left-color: #d98300; }
+        .menu-card { background: rgba(255,255,255,.84); }
+        .qty-tracker-card { background: rgba(255,255,255,.6); border-color: rgba(255,255,255,.5); }
+        @media print { #bgGradient, #bgStage { display: none !important; } html { background: #fff; } }
+    </style>
 </head>
 <body>
+    <div id="bgGradient" aria-hidden="true"></div>
+    <div id="bgStage" aria-hidden="true"></div>
     <h1 class="sr-only">NIR8 Calculators – Pharmaceutical Assay &amp; Formula Calculator</h1>
     <noscript>JavaScript is required.</noscript>
 
@@ -2014,6 +2050,18 @@
             dismissUndo(); calculations = []; calculationCount = 0; batchAssigned = false; domCache.stepsContainer.innerHTML = '';
             refreshStepsPanelVisibility(); updatePageNumbers(); updateQuantityTracker();
         }
+        // ── 3D anatomy backdrop: shows the selected product's model; no model → calm gradient only ──
+        const BG_MODELS = ['valacyclovir', 'gabapentin', 'levetiracetam', 'eltrombopag', 'rosuvastatin', 'amlodipine', 'perindopril', 'sertraline', 'citalopram', 'guanfacine'];
+        let bgLoad = null, bgWant = null;
+        function syncBackdrop(val) {
+            const p = PRODUCTS[val], key = p ? String(p.name || '').toLowerCase().replace(/[^a-z0-9]/g, '') : '';
+            bgWant = BG_MODELS.find(m => key.includes(m)) || null;
+            if (window.NIR8Anatomy) { bgWant ? window.NIR8Anatomy.show(bgWant) : window.NIR8Anatomy.hide(); return; }
+            const saver = navigator.connection && navigator.connection.saveData;
+            if (bgWant && !bgLoad && !saver) bgLoad = import('/assets/js/anatomy-bg.js').catch(() => { bgLoad = null; });
+        }
+        window.addEventListener('nir8-anatomy-ready', () => { if (bgWant) window.NIR8Anatomy.show(bgWant); });
+
         function selectProduct(val) {
             const sel = document.getElementById('drugSelector');
             if (val === currentProduct) { document.getElementById('productGate').style.display = 'none'; return true; }
@@ -2024,6 +2072,7 @@
                 clearAllCalculations();
             }
             currentProduct = val; sel.value = val;
+            syncBackdrop(val);
             if (val !== 'manual') { lsSet(LAST_KEY, val); bumpUse(val); }
             toggleManualStdRow(val);
             if (val === 'manual') { domCache.stdQtyInput.value = ''; domCache.stdCInput.value = ''; }
