@@ -522,6 +522,10 @@
         .spec-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 2px; }
         .spec-product { font-size: 12px; font-weight: 600; color: #157347; }
         .is-manual .spec-product { color: #b86e00; }
+        .part-badge { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 11px; color: #5b6b7a; }
+        .part-badge[hidden] { display: none; }
+        #partCanvas { width: 40px; height: 40px; margin: -8px 0 -6px; display: block; }
+        @media (min-width: 900px) { #partCanvas { width: 56px; height: 56px; margin: -12px 0 -10px; } }
         /* Formulas always fit the card: cells share the width and shrink, and the
            fraction text wraps instead of forcing a sideways scroll. */
         #specRows { display: flex; align-items: stretch; overflow: visible; padding-bottom: 0; }
@@ -846,6 +850,7 @@
         <div class="spec-head">
             <span class="spec-product" id="specProduct"></span>
             <span class="std-pill" id="specStd"></span>
+            <span class="part-badge" id="partBadge" hidden><span class="part-name" id="partName"></span><canvas id="partCanvas" width="112" height="112" aria-hidden="true"></canvas></span>
         </div>
         <div id="specRows"></div>
     </div>
@@ -1985,8 +1990,32 @@
                 cell.innerHTML = `<div class="spec-cell-label">${type} =</div><div class="spec-cell-body">${body}</div>`;
                 rows.appendChild(cell);
             });
+            updatePartBadge();
             updateProgress();
             updateSheetScale();
+        }
+
+        // Shows the body part a product acts on (3D, loaded only when needed). Matches by product name.
+        const PART_MAP = [[/valacyclovir|gabapentin/i, 'cord', 'Spinal cord & nerves'], [/levetiracetam|sertraline|citalopram|guanfacine/i, 'brain', 'Brain'],
+            [/eltrombopag/i, 'pelvis', 'Bone marrow'], [/rosuvastatin/i, 'liver', 'Liver'], [/amlodipine|perindopril/i, 'heart', 'Heart & vessels']];
+        let partShown = null, partLoader = null;
+        function loadPartViewer() {
+            if (window.NIR8Part) return Promise.resolve();
+            const add = src => new Promise((res, rej) => { const el = document.createElement('script'); el.src = src; el.onload = res; el.onerror = rej; document.head.appendChild(el); });
+            return partLoader || (partLoader = add('assets/js/three.min.js').then(() => add('assets/js/bodypart.js')));
+        }
+        function updatePartBadge() {
+            const badge = document.getElementById('partBadge');
+            const p = PRODUCTS[currentProduct];
+            const hit = p && !p.manual ? PART_MAP.find(m => m[0].test(p.name || '')) : null;
+            const key = hit ? hit[1] : '';
+            if (key === partShown) return;
+            partShown = key;
+            if (!hit) { badge.hidden = true; if (window.NIR8Part) window.NIR8Part.hide(); return; }
+            badge.hidden = false;
+            document.getElementById('partName').textContent = hit[2];
+            badge.title = p.name + ' acts on: ' + hit[2];
+            loadPartViewer().then(() => { if (window.NIR8Part) window.NIR8Part.show(key); }).catch(() => { badge.hidden = true; });
         }
 
         function renderFormulaCardVisibility() {
