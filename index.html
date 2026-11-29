@@ -522,6 +522,13 @@
         .spec-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 2px; }
         .spec-product { font-size: 12px; font-weight: 600; color: #157347; }
         .is-manual .spec-product { color: #b86e00; }
+        #partStage { position: absolute; left: 50%; transform: translateX(-50%); width: min(94%, 440px); z-index: 0; display: flex; flex-direction: column; align-items: center;
+            opacity: 0; transition: opacity .4s ease; pointer-events: none; background: radial-gradient(closest-side, rgba(21,115,71,.10), transparent 85%); }
+        #partStage.on { opacity: 1; }
+        #partCanvas { flex: 1 1 auto; min-height: 0; width: 100%; cursor: grab; touch-action: pan-y; pointer-events: auto; }
+        #partSprite { flex: 1 1 auto; min-height: 0; aspect-ratio: 1; max-width: 100%; background: no-repeat 0 0 / 2400% 100%; display: none; }
+        #partName { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: #5b6b7a; padding: 2px 0 4px; }
+        @media print { #partStage { display: none !important; } }
         /* Formulas always fit the card: cells share the width and shrink, and the
            fraction text wraps instead of forcing a sideways scroll. */
         #specRows { display: flex; align-items: stretch; overflow: visible; padding-bottom: 0; }
@@ -1002,6 +1009,8 @@
             </div>
         </div>
     </div>
+
+    <div id="partStage" role="img" aria-label="Body part"><canvas id="partCanvas"></canvas><div id="partSprite"></div><div id="partName"></div></div>
 
     <footer>
         Always double-check results.
@@ -1985,9 +1994,68 @@
                 cell.innerHTML = `<div class="spec-cell-label">${type} =</div><div class="spec-cell-body">${body}</div>`;
                 rows.appendChild(cell);
             });
+            updateStage();
             updateProgress();
             updateSheetScale();
         }
+
+        // Body-part background stage: the organ a product acts on plays in the empty space below the input card
+        // (interactive 3D when WebGL works, pre-rendered spinning images otherwise). Matches by product name.
+        const PART_MAP = [[/valacyclovir|gabapentin/i, 'cord', 'Spinal cord & nerves'], [/levetiracetam|sertraline|citalopram|guanfacine/i, 'brain', 'Brain'],
+            [/eltrombopag/i, 'pelvis', 'Bone marrow'], [/rosuvastatin/i, 'liver', 'Liver'], [/amlodipine|perindopril/i, 'heart', 'Heart & vessels']];
+        let stageKey = '', stageLoader = null, spriteTimer = null, stageForceSprite = false;
+        const webglOK = () => { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; } };
+        function loadStageLib() {
+            if (window.NIR8Stage) return Promise.resolve();
+            const add = src => new Promise((res, rej) => { const el = document.createElement('script'); el.src = src; el.onload = res; el.onerror = rej; document.head.appendChild(el); });
+            return stageLoader || (stageLoader = add('/assets/js/three.min.js').then(() => add('/assets/js/bodypart.js')));
+        }
+        function startSprite(key) {
+            const cv = document.getElementById('partCanvas'), sp = document.getElementById('partSprite'), N = 24; let f = 0;
+            cv.style.display = 'none'; sp.style.display = 'block';
+            clearInterval(spriteTimer);
+            sp.style.backgroundImage = 'url(/assets/img/part-' + key + '.png)';
+            const draw = () => { sp.style.backgroundPosition = (f / (N - 1) * 100) + '% 0'; };
+            draw();
+            if (!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches))
+                spriteTimer = setInterval(() => { if (document.hidden || !sp.offsetParent) return; f = (f + 1) % N; draw(); }, 90);
+        }
+        window.NIR8StageFail = () => { stageForceSprite = true; if (stageKey) startSprite(stageKey); };
+        async function setStagePart(key) {
+            clearInterval(spriteTimer);
+            if (!stageForceSprite && webglOK()) {
+                try {
+                    await loadStageLib();
+                    if (stageKey !== key) return;
+                    if (window.NIR8Stage && window.NIR8Stage.show(key)) {
+                        document.getElementById('partCanvas').style.display = 'block';
+                        document.getElementById('partSprite').style.display = 'none';
+                        return;
+                    }
+                } catch {}
+                stageForceSprite = true;
+            }
+            if (stageKey === key) startSprite(key);
+        }
+        function updateStage() {
+            const st = document.getElementById('partStage');
+            if (!st || typeof domCache === 'undefined' || !domCache.formulaCalculator) return;
+            const p = PRODUCTS[currentProduct];
+            const hit = p && !p.manual ? PART_MAP.find(m => m[0].test(p.name || '')) : null;
+            const card = domCache.formulaCalculator, footer = document.querySelector('footer');
+            const top = card.getBoundingClientRect().bottom + window.scrollY + 6;
+            const room = Math.min(window.innerHeight - (footer ? footer.offsetHeight : 0) - 12 - top, 460);
+            const show = !!hit && card.classList.contains('active') && calculationCount === 0 && room >= 150;
+            st.style.top = top + 'px'; st.style.height = Math.max(room, 0) + 'px';
+            st.classList.toggle('on', show);
+            if (!show) { st.style.visibility = 'hidden'; return; }
+            st.style.visibility = 'visible';
+            document.getElementById('partName').textContent = hit[2] + ' \u00b7 ' + p.name;
+            st.setAttribute('aria-label', p.name + ' acts on: ' + hit[2]);
+            if (hit[1] !== stageKey) { stageKey = hit[1]; setStagePart(stageKey); }
+        }
+        window.addEventListener('resize', updateStage);
+        if (window.ResizeObserver) new ResizeObserver(updateStage).observe(document.body);
 
         function renderFormulaCardVisibility() {
             document.getElementById('formulaSpecCard').classList.toggle('show', !!currentProduct && domCache.formulaCalculator.classList.contains('active'));
@@ -2074,6 +2142,7 @@
             const onFormula = domCache.formulaCalculator.classList.contains('active');
             domCache.calculationSteps.classList.toggle('hidden', !(hasContent && onFormula));
             updateSheetScale();
+            updateStage();
         }
 
         // Scale the fixed A4 sheet down to the available width (never up).
