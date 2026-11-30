@@ -183,7 +183,7 @@ table.btable { border-collapse:collapse; width:100%; min-width:760px; }
     styles: {},
     src: null,
     hide: [],
-    fixed: { footer: true, tag: true, tagSide: 'right' },
+    fixed: { footer: true, tag: true, tagSide: 'right', bg3d: true },
     ui: {
       pageTitle: 'NIR8 Calculators',
       footerText: 'Always double-check results.',
@@ -424,7 +424,7 @@ table.btable { border-collapse:collapse; width:100%; min-width:760px; }
     if (raw.src && typeof raw.src === 'object' && typeof raw.src.mid === 'string' && raw.src.mid.length < 600000) { const k = (x) => Math.max(0, Math.min(2e6, parseInt(x) || 0)); out.src = { build: String(raw.src.build || '').slice(0, 40), p: k(raw.src.p), q: k(raw.src.q), mid: raw.src.mid }; }
     out.hide = Array.isArray(raw.hide) ? raw.hide.filter((k, i, ar) => ELEMENT_KEYS.includes(k) && ar.indexOf(k) === i) : [];
     if (raw.fixed && typeof raw.fixed === 'object') {
-      out.fixed.footer = raw.fixed.footer !== false; out.fixed.tag = raw.fixed.tag !== false;
+      out.fixed.footer = raw.fixed.footer !== false; out.fixed.tag = raw.fixed.tag !== false; out.fixed.bg3d = raw.fixed.bg3d !== false;
       out.fixed.tagSide = raw.fixed.tagSide === 'left' ? 'left' : 'right';
     }
     if (raw.ui && typeof raw.ui === 'object') {
@@ -499,7 +499,7 @@ table.btable { border-collapse:collapse; width:100%; min-width:760px; }
     tabAcb: '(A+C)-B tab label', productGateTitle: 'Product selection title', showHoldPeriod: 'Hold time period card', holdTitle: 'Hold period title',
     qMax: 'Quantity (Q) max', waterMax: 'Water % max', assayMax: 'Assay % max', gateSearch: 'Popup search & sort', gateWidth: 'Popup width',
     gateMaxH: 'Popup max height', gateRow: 'Popup row size', batchSort: 'Batch size order', menuWidth: 'Top bar max width', selSize: 'Top bar control size', barFixed: 'Top bar fixed to the top', barOrder: 'Top bar order', barWTabs: 'Top bar share · tabs', barWProduct: 'Top bar share · product', barWTracker: 'Top bar share · tracker', holdDays: 'Default hold days' };
-  const FIXED_LABELS = { footer: 'Footer bar', tag: 'Write us tag', tagSide: 'Write us tag side' };
+  const FIXED_LABELS = { footer: 'Footer bar', tag: 'Write us tag', tagSide: 'Write us tag side', bg3d: '3D model background' };
   const same = (x, y) => JSON.stringify(x === undefined ? null : x) === JSON.stringify(y === undefined ? null : y);
   const show = (v) => {
     if (v === null || v === undefined || v === '') return '—';
@@ -1191,6 +1191,7 @@ table.btable { border-collapse:collapse; width:100%; min-width:760px; }
         h('div', { class: 'cardhead' }, h('b', {}, 'Visibility')),
         h('label', { class: 'switch' }, h('input', { type: 'checkbox', checked: f.footer, onchange: (e) => { f.footer = e.target.checked; commit(false); } }), h('span', {}, 'Show the footer bar (Help & Shortcuts)')),
         h('label', { class: 'switch' }, h('input', { type: 'checkbox', checked: f.tag, onchange: (e) => { f.tag = e.target.checked; commit(false); } }), h('span', {}, 'Show the ✍️ Write us tag')),
+        h('label', { class: 'switch' }, h('input', { type: 'checkbox', checked: f.bg3d !== false, onchange: (e) => { f.bg3d = e.target.checked; commit(false); } }), h('span', {}, 'Show the animated 3D model background (follows the selected product)')),
         h('label', { class: 'switch' }, h('input', { type: 'checkbox', checked: u.showHoldPeriod !== false, onchange: (e) => { u.showHoldPeriod = e.target.checked; commit(false); } }), h('span', {}, 'Show Hold time period card on (A+C)-B tab')),
         h('div', { class: 'row gap mt' }, h('span', {}, 'Write us tag side'),
           h('select', { 'aria-label': 'Tag side', onchange: (e) => { f.tagSide = e.target.value; commit(false); } },
