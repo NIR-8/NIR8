@@ -1046,6 +1046,7 @@
 
     <div class="fab-container" id="fabContainer">
         <a class="fab" href="vault" target="_blank" rel="noopener noreferrer" aria-label="Vault" title="Vault">🔐</a>
+        <a class="fab" href="anatomy" target="_blank" rel="noopener noreferrer" aria-label="3D Anatomy Explorer" title="3D Anatomy Explorer">🫀</a>
     </div>
 
     <div class="wu-dock" id="wuDock">
@@ -1179,7 +1180,7 @@
             styles: {},
             src: null,
             hide: [],
-            fixed: { footer: true, tag: true, tagSide: 'right' },
+            fixed: { footer: true, tag: true, tagSide: 'right', bg3d: true },
             // All of these are editable from Admin → Page options (no code needed)
             ui: {
                 pageTitle: 'NIR8 Calculators',
@@ -1321,6 +1322,7 @@
                     out.fixed.footer = raw.fixed.footer !== false;
                     out.fixed.tag = raw.fixed.tag !== false;
                     out.fixed.tagSide = raw.fixed.tagSide === 'left' ? 'left' : 'right';
+                    out.fixed.bg3d = raw.fixed.bg3d !== false;
                 }
                 if (raw.ui && typeof raw.ui === 'object') {
                     const u = raw.ui, d = DEFAULT_CONFIG.ui;
@@ -1525,6 +1527,7 @@
         }
         function applyFixed() {
             applyHide();
+            try { if (currentProduct) syncBackdrop(currentProduct); } catch (e) {}   // admin on/off for the 3D background
             { const hd = document.getElementById('holdDays'), d = (CFG.ui || DEFAULT_CONFIG.ui).holdDays || 15;
               if (hd && !hd.dataset.touched) { hd.value = String(d); if (typeof updateHoldPeriod === 'function') updateHoldPeriod(); } }
             const f = CFG.fixed, u = CFG.ui || DEFAULT_CONFIG.ui, dock = document.getElementById('wuDock');
@@ -2055,7 +2058,7 @@
         let bgLoad = null, bgWant = null;
         function syncBackdrop(val) {
             const p = PRODUCTS[val], key = p ? String(p.name || '').toLowerCase().replace(/[^a-z0-9]/g, '') : '';
-            bgWant = BG_MODELS.find(m => key.includes(m)) || null;
+            bgWant = (CFG && CFG.fixed && CFG.fixed.bg3d === false) ? null : (BG_MODELS.find(m => key.includes(m)) || null);
             if (window.NIR8Anatomy) { bgWant ? window.NIR8Anatomy.show(bgWant) : window.NIR8Anatomy.hide(); return; }
             const saver = navigator.connection && navigator.connection.saveData;
             if (bgWant && !bgLoad && !saver) bgLoad = import('/assets/js/anatomy-bg.js').catch(() => { bgLoad = null; });
