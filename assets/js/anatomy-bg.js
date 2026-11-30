@@ -1658,14 +1658,14 @@
       #bgCaption [hidden] { display: none; }
       @media print { #bgCaption { display: none !important; } }`;
     document.head.appendChild(capStyle);
-    // Infinity loop (lemniscate): left lobe = NO DRUG (red), right lobe = WITH DRUG (green)
+    // Infinity loop (lemniscate) split into two S-shaped halves: first half = NO DRUG (red), second half = WITH DRUG (green)
     const loopPt = (t) => { const s = Math.sin(t), d = 1 + s * s; return [60 + 52 * Math.cos(t) / d, 26 + 52 * s * Math.cos(t) / d]; };
     const loopPath = (t0, t1) => { let d = ''; for (let i = 0; i <= 48; i++) { const p = loopPt(t0 + (t1 - t0) * i / 48); d += (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); } return d; };
     const cap = document.createElement('div');
     cap.id = 'bgCaption'; cap.hidden = true;
     cap.innerHTML = '<div class="bc-head"><b class="bc-name"></b><span class="bc-class"></span></div>' +
       '<div class="bc-target"></div>' +
-      '<svg class="bc-loop" viewBox="0 0 120 52" aria-hidden="true"><path class="lobe before" d="' + loopPath(Math.PI / 2, 3 * Math.PI / 2) + '"/><path class="lobe after" d="' + loopPath(3 * Math.PI / 2, 5 * Math.PI / 2) + '"/><circle class="bc-dot" r="4.2" cx="60" cy="26"/></svg>' +
+      '<svg class="bc-loop" viewBox="0 0 120 52" aria-hidden="true"><path class="lobe before" d="' + loopPath(0, Math.PI) + '"/><path class="lobe after" d="' + loopPath(Math.PI, 2 * Math.PI) + '"/><circle class="bc-dot" r="4.2" cx="60" cy="26"/></svg>' +
       '<div class="bc-phase p-before"><span class="bc-badge before">NO DRUG</span><p class="bc-before"></p></div>' +
       '<div class="bc-phase p-after"><span class="bc-badge after">WITH DRUG</span><p class="bc-after"></p></div>' +
       '<button type="button" class="bc-more" aria-expanded="false">More about this model ▾</button>' +
@@ -1682,7 +1682,7 @@
       capMore.setAttribute('aria-expanded', String(open));
       capMore.textContent = open ? 'Show less ▴' : 'More about this model ▾';
     });
-    function capLoop(u) { const p = loopPt(Math.PI / 2 + u * 2 * Math.PI); capDot.setAttribute('cx', p[0].toFixed(2)); capDot.setAttribute('cy', p[1].toFixed(2)); }
+    function capLoop(u) { const p = loopPt(u * 2 * Math.PI); capDot.setAttribute('cx', p[0].toFixed(2)); capDot.setAttribute('cy', p[1].toFixed(2)); }
     function updateCaption(med) {
       const f = FACTS[med.id] || { use: '', watch: '' };
       capSet('.bc-name', med.name); capSet('.bc-class', med.drugClass);
