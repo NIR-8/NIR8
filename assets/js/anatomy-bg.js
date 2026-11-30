@@ -1523,14 +1523,14 @@
     });
 
     // Auto timeline: 5s without drug -> 5s with drug, looping (scrub / pause supported)
-    const TL = { t: 0, playing: true, len: 10, half: 5, last: performance.now() };
+    const TL = { t: 0, playing: true, len: 16, half: 8, last: performance.now() };
     const tlHead = $('tl-head'), tlRange = $('tl-range'), tlTime = $('tl-time'), tlPlay = $('tl-play');
     function tlTick() {
       const n = performance.now(), dt = Math.min((n - TL.last) / 1000, 0.1); TL.last = n;
       if (TL.playing) TL.t = (TL.t + dt) % TL.len;
       const after = TL.t >= TL.half;
       if (after !== isAfterDose) { isAfterDose = after; updateSimulatorUI(); }
-      capDot.style.left = (TL.t / TL.len * 100) + '%';
+      capLoop(TL.t / TL.len);
       if (TL.playing) tlRange.value = TL.t;
       tlTime.textContent = TL.t.toFixed(1) + 's / ' + TL.len + 's · ' + (after ? 'WITH DRUG' : 'NO DRUG');
     }
@@ -1636,21 +1636,21 @@
         color: #e2e8f0; font: 12.5px/1.45 Inter, system-ui, sans-serif; text-align: left; }
       #bgCaption .bc-head b { font-size: 14px; color: #fff; }
       #bgCaption .bc-class { color: #94a3b8; margin-left: 6px; font-size: 11.5px; }
-      #bgCaption .bc-target { margin: 6px 0 4px; }
-      #bgCaption .bc-phase { display: flex; align-items: flex-start; gap: 8px; margin-top: 5px; padding: 3px 0 3px 6px; border-left: 3px solid transparent; opacity: .45; transition: opacity .3s, border-color .3s; }
-      #bgCaption .bc-phase.on { opacity: 1; }
-      #bgCaption .bc-phase.p-before.on { border-left-color: #fb7185; }
-      #bgCaption .bc-phase.p-after.on { border-left-color: #2dd4bf; }
-      #bgCaption .bc-track { position: relative; display: flex; height: 6px; margin: 8px 0 4px; border-radius: 3px; overflow: visible; }
-      #bgCaption .bc-seg { flex: 1; height: 100%; }
-      #bgCaption .bc-seg.before { background: rgba(251,113,133,.55); border-radius: 3px 0 0 3px; }
-      #bgCaption .bc-seg.after { background: rgba(45,212,191,.55); border-radius: 0 3px 3px 0; }
-      #bgCaption .bc-dot { position: absolute; top: 50%; left: 0; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: #fff; box-shadow: 0 0 8px rgba(255,255,255,.8); }
-      #bgCaption .bc-phase .bc-badge { flex: none; width: 74px; text-align: center; margin-top: 1px; }
+      #bgCaption .bc-target { margin: 6px 0 4px; color: #cbd5e1; font-size: 11.5px; }
       #bgCaption .bc-badge { font-size: 10.5px; font-weight: 700; letter-spacing: .05em; padding: 2px 8px; border-radius: 999px; }
       #bgCaption .bc-badge.before { background: rgba(244,63,94,.22); color: #fda4af; }
-      #bgCaption .bc-badge.after { background: rgba(45,212,191,.2); color: #5eead4; }
-      #bgCaption .bc-target { color: #cbd5e1; font-size: 11.5px; }
+      #bgCaption .bc-badge.after { background: rgba(74,222,128,.2); color: #86efac; }
+      #bgCaption .bc-phase { display: flex; align-items: flex-start; gap: 8px; margin-top: 5px; padding: 3px 0 3px 6px; border-left: 3px solid transparent; opacity: .45; transition: opacity .3s, border-color .3s; }
+      #bgCaption .bc-phase .bc-badge { flex: none; width: 74px; text-align: center; margin-top: 1px; }
+      #bgCaption .bc-phase.on { opacity: 1; }
+      #bgCaption .bc-phase.p-before.on { border-left-color: #fb7185; }
+      #bgCaption .bc-phase.p-after.on { border-left-color: #4ade80; }
+      #bgCaption .bc-loop { display: block; width: 120px; height: 52px; margin: 6px auto 2px; overflow: visible; }
+      #bgCaption .lobe { fill: none; stroke-width: 3.4; stroke-linecap: round; opacity: .28; transition: opacity .3s; }
+      #bgCaption .lobe.before { stroke: #fb7185; }
+      #bgCaption .lobe.after { stroke: #4ade80; }
+      #bgCaption .lobe.on { opacity: 1; }
+      #bgCaption .bc-dot { fill: #fff; filter: drop-shadow(0 0 3px rgba(255,255,255,.9)); }
       #bgCaption p { margin: 0; }
       #bgCaption .bc-more { margin-top: 8px; background: none; border: 0; padding: 4px 0; min-height: 28px; color: #7dd3fc; font: 600 12px Inter, system-ui, sans-serif; cursor: pointer; }
       #bgCaption .bc-detail h4 { margin: 8px 0 2px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: #94a3b8; }
@@ -1658,11 +1658,14 @@
       #bgCaption [hidden] { display: none; }
       @media print { #bgCaption { display: none !important; } }`;
     document.head.appendChild(capStyle);
+    // Infinity loop (lemniscate): left lobe = NO DRUG (red), right lobe = WITH DRUG (green)
+    const loopPt = (t) => { const s = Math.sin(t), d = 1 + s * s; return [60 + 52 * Math.cos(t) / d, 26 + 52 * s * Math.cos(t) / d]; };
+    const loopPath = (t0, t1) => { let d = ''; for (let i = 0; i <= 48; i++) { const p = loopPt(t0 + (t1 - t0) * i / 48); d += (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); } return d; };
     const cap = document.createElement('div');
     cap.id = 'bgCaption'; cap.hidden = true;
     cap.innerHTML = '<div class="bc-head"><b class="bc-name"></b><span class="bc-class"></span></div>' +
       '<div class="bc-target"></div>' +
-      '<div class="bc-track" aria-hidden="true"><i class="bc-seg before"></i><i class="bc-seg after"></i><i class="bc-dot" id="tl-head"></i></div>' +
+      '<svg class="bc-loop" viewBox="0 0 120 52" aria-hidden="true"><path class="lobe before" d="' + loopPath(Math.PI / 2, 3 * Math.PI / 2) + '"/><path class="lobe after" d="' + loopPath(3 * Math.PI / 2, 5 * Math.PI / 2) + '"/><circle class="bc-dot" r="4.2" cx="60" cy="26"/></svg>' +
       '<div class="bc-phase p-before"><span class="bc-badge before">NO DRUG</span><p class="bc-before"></p></div>' +
       '<div class="bc-phase p-after"><span class="bc-badge after">WITH DRUG</span><p class="bc-after"></p></div>' +
       '<button type="button" class="bc-more" aria-expanded="false">More about this model ▾</button>' +
@@ -1679,12 +1682,15 @@
       capMore.setAttribute('aria-expanded', String(open));
       capMore.textContent = open ? 'Show less ▴' : 'More about this model ▾';
     });
+    function capLoop(u) { const p = loopPt(Math.PI / 2 + u * 2 * Math.PI); capDot.setAttribute('cx', p[0].toFixed(2)); capDot.setAttribute('cy', p[1].toFixed(2)); }
     function updateCaption(med) {
       const f = FACTS[med.id] || { use: '', watch: '' };
       capSet('.bc-name', med.name); capSet('.bc-class', med.drugClass);
       capSet('.bc-target', 'Target: ' + med.targetSite);
       capQ('.p-before').classList.toggle('on', !isAfterDose);
       capQ('.p-after').classList.toggle('on', isAfterDose);
+      capQ('.lobe.before').classList.toggle('on', !isAfterDose);
+      capQ('.lobe.after').classList.toggle('on', isAfterDose);
       capSet('.bc-before', med.beforeText.replace(/^Untreated:\s*/, ''));
       capSet('.bc-after', med.afterText.replace(/^Active Dose:\s*/, ''));
       capSet('.bc-eli5', med.eli5); capSet('.bc-clin', med.clinical);
