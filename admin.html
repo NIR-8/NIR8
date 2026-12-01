@@ -172,6 +172,8 @@ table.btable { border-collapse:collapse; width:100%; min-width:760px; }
   const BLOCK_IDS = Object.keys(BLOCKS);
   const STD = { F1: 'Q*100*100/(A*(100-W))', F2: 'Q*A*(100-W)/(100*100)', F3: 'Q*100*100/(A*(100-W))' };
 
+  const BG_MODELS = ['valacyclovir', 'gabapentin', 'levetiracetam', 'eltrombopag', 'rosuvastatin', 'amlodipine', 'perindopril', 'sertraline', 'citalopram', 'guanfacine'];   // 3D models available for the website background
+
   const DEFAULT_CONFIG = {
     v: 1,
     manual: { enabled: true, lots: 4 },
@@ -412,7 +414,7 @@ table.btable { border-collapse:collapse; width:100%; min-width:760px; }
         let a = arr(p.a), c = arr(p.c);
         const first = batches[0];
         if (first) { a = first.a.slice(); c = first.c.slice(); }   // keeps the Std qty used elsewhere in step with the first batch
-        prods.push({ id, name, formulas, moisture: p.moisture === 'lod' ? 'lod' : 'water', a, c, vars, batches, hidden: p.hidden === true });
+        prods.push({ id, name, formulas, moisture: p.moisture === 'lod' ? 'lod' : 'water', a, c, vars, batches, hidden: p.hidden === true, model: (p.model === 'none' || BG_MODELS.includes(p.model)) ? p.model : '' });
       });
       out.products = prods;
     }
@@ -756,6 +758,12 @@ table.btable { border-collapse:collapse; width:100%; min-width:760px; }
             h('option', { value: 'water', selected: p.moisture !== 'lod' }, 'Water %'),
             h('option', { value: 'lod', selected: p.moisture === 'lod' }, 'LOD % (loss on drying)')),
           h('span', { class: 'muted' }, 'Only changes the wording on the website (input box, formulas, verify pop-up). The formulas still use W.')),
+        h('label', { class: 'field' }, h('span', {}, '3D model in the website background'),
+          h('select', { 'aria-label': '3D model', onchange: (e) => { p.model = e.target.value; commit(false); } },
+            h('option', { value: '', selected: !p.model }, 'Auto (match by product name)'),
+            h('option', { value: 'none', selected: p.model === 'none' }, 'None (calm gradient only)'),
+            BG_MODELS.map((m) => h('option', { value: m, selected: p.model === m }, m.charAt(0).toUpperCase() + m.slice(1)))),
+          h('span', { class: 'muted' }, 'Auto shows a model only if the name contains one of the 10 drugs. Pick None for combination products.')),
         (p.batches || []).length ? null : h('div', { class: 'row gap mt' }, h('span', {}, 'Number of lots in the (A+C)-B table'),
           stepper(p.a.length, 1, C.MAXLOTS, (v) => { C.resizeLots(p, v); commit(); }, 'Lots'))),
       (p.batches || []).length ? batchesCard(p) : h('div', { class: 'card' },

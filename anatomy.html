@@ -4,9 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>3D Anatomical Pharmacology Explorer</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <style>
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 400; font-display: swap; src: url('/assets/fonts/inter-v19-latin-regular.woff2') format('woff2'); }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 500; font-display: swap; src: url('/assets/fonts/inter-v19-latin-500.woff2') format('woff2'); }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 600; font-display: swap; src: url('/assets/fonts/inter-v19-latin-600.woff2') format('woff2'); }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 700; font-display: swap; src: url('/assets/fonts/inter-v19-latin-700.woff2') format('woff2'); }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 800; font-display: swap; src: url('/assets/fonts/inter-v19-latin-800.woff2') format('woff2'); }
+@font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 500; font-display: swap; src: url('/assets/fonts/jetbrains-mono-latin-500.woff2') format('woff2'); }
+@font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 700; font-display: swap; src: url('/assets/fonts/jetbrains-mono-latin-700.woff2') format('woff2'); }
+  </style>
 
   <!-- ES Module Import Map for Three.js & Post-Processing -->
   <script type="importmap">
@@ -824,9 +830,9 @@
 <body>
 
   <!-- 3D WebGL Viewport & CSS2D Overlay -->
-  <div id="webgl-container"></div>
+  <div id="webgl-container" role="main" aria-label="3D anatomy viewer"></div>
   <div class="clinical-hud-grid"></div>
-  <div id="css2d-container"></div>
+  <div id="css2d-container" aria-hidden="true"></div>
 
   <!-- Top Bar & Camera Presets -->
   <header class="top-hud">
@@ -957,7 +963,7 @@
 
   <section id="quiz" aria-live="polite"></section>
 
-  <div id="boot">Loading 3D engine…<br/>(needs an internet connection)</div>
+  <div id="boot" role="status">Loading 3D engine…</div>
   <script>setTimeout(function(){var b=document.getElementById('boot');if(b&&!b.classList.contains('done'))b.innerHTML='Could not load the 3D engine.<br/>Check your connection and reload.';},12000);</script>
 
   <!-- Main Three.js Application Module -->
@@ -2603,8 +2609,13 @@
     window.addEventListener('load', () => {
       const hi = MEDICATIONS.findIndex((m) => m.id === location.hash.slice(1));
       if (hi >= 0) activeMedIndex = hi;
+      if (hi < 0) setIso(false);   // default: complete body with all its parts
       renderMedicationList();
       selectDrug(hi >= 0 ? hi : 5, hi >= 0);
+      if (hi < 0) {
+        camAnim.active = true; camAnim.pos.copy(CAM_PRESETS.full.pos); camAnim.target.copy(CAM_PRESETS.full.target);
+        const fb = document.querySelector('[data-preset="full"]'); if (fb) fb.classList.add('active');
+      }
       document.getElementById('btn-orbit').classList.toggle('active', controls.autoRotate);
       document.getElementById('boot').classList.add('done');
       animate();

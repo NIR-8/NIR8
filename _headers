@@ -9,3 +9,25 @@
 
 /index.html
   Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://firestore.googleapis.com https://api.web3forms.com; base-uri 'self'; form-action 'self'; frame-ancestors 'self' https://nir8.pages.dev
+
+# ---- added for the 3D background / explorer / offline support ----
+/assets/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/js/three/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/js/decimal.min.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/js/anatomy-*.js
+  Cache-Control: no-cache
+
+/sw.js
+  Cache-Control: no-cache
+
+/anatomy
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'
+
+/anatomy.html
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'

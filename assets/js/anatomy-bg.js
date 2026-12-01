@@ -9,7 +9,22 @@
 
     // ---- Background-mode shims: the original explorer UI is not used, so every
     // lookup of one of its elements gets a detached stand-in div instead.
-    const BG = { running: false, raf: 0 };
+    const BG = { running: false, raf: 0, last: 0, paused: false, auto: false, settleUntil: 0, warm: 0, gaps: [], level: 0 };
+    let SAVED_ANIM = null; try { SAVED_ANIM = localStorage.getItem('nir8.bg.anim'); } catch (e) {}
+    BG.paused = SAVED_ANIM === '0' || (SAVED_ANIM === null && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    // Too slow for this device? First drop the glow + resolution, then pause on a still frame.
+    function bgWatch(now, gap) {
+      if (window.__nir8NoWatch || now < BG.warm) { BG.gaps.length = 0; return; }
+      BG.gaps.push(gap);
+      if (BG.gaps.length < 60) return;
+      const mean = BG.gaps.reduce((a, b) => a + b, 0) / BG.gaps.length; BG.gaps.length = 0;
+      if (mean < 55) return;                       // slower than ~18 fps
+      if (BG.level === 0) {
+        BG.level = 1; bloomPass.enabled = false; renderer.setPixelRatio(1); composer.setPixelRatio(1);
+        renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); BG.warm = now + 2000;
+      } else { BG.paused = true; BG.auto = true; BG.settleUntil = now + 400; bgSyncBtn(); }
+    }
+    function bgKick() { if (!webglContainer.classList.contains('on')) return; BG.settleUntil = performance.now() + 400; if (!BG.running) { BG.running = true; if (!BG.raf) animate(); } }
     const STUB_ROOT = document.createElement('div');
     const STUBS = {};
     const $ = (id) => document.getElementById(id) || STUBS[id] || (STUBS[id] = STUB_ROOT.appendChild(document.createElement('div')));
@@ -1340,10 +1355,15 @@
     const tempVec = new THREE.Vector3();
     const tmpScale = new THREE.Vector3();
 
-    function animate() {
+    function animate(now) {
       if (!BG.running) { BG.raf = 0; return; }
       BG.raf = requestAnimationFrame(animate);
       if (document.hidden) return;
+      now = now || performance.now();
+      const gap = now - BG.last;
+      if (gap < 30) return;                          // cap at about 30 fps
+      BG.last = now;
+      if (BG.paused) { if (now > BG.settleUntil) { BG.running = false; return; } } else bgWatch(now, gap);
       const t = clock.getElapsedTime();
       holoShaderUniforms.uTime.value = t;
       dust.rotation.y = t * 0.02;
@@ -1519,7 +1539,7 @@
     window.addEventListener('resize', () => {
       const W = window.innerWidth, H = window.innerHeight;
       camera.aspect = W / H; camera.updateProjectionMatrix();
-      renderer.setSize(W, H); composer.setSize(W, H); labelRenderer.setSize(W, H);
+      renderer.setSize(W, H); composer.setSize(W, H); labelRenderer.setSize(W, H); bgKick();
     });
 
     // Auto timeline: 5s without drug -> 5s with drug, looping (scrub / pause supported)
@@ -1634,15 +1654,20 @@
         background: rgba(8,15,29,.74); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
         border: 1px solid rgba(148,163,184,.25); box-shadow: 0 8px 24px rgba(0,0,0,.35);
         color: #e2e8f0; font: 12.5px/1.45 Inter, system-ui, sans-serif; text-align: left; }
+      #bgCaption .bc-head { display: flex; align-items: center; flex-wrap: wrap; }
       #bgCaption .bc-head b { font-size: 14px; color: #fff; }
+      #bgCaption .bc-btns { margin-left: auto; display: flex; gap: 6px; }
+      #bgCaption .bc-anim, #bgCaption .bc-theme { width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(148,163,184,.35); background: rgba(255,255,255,.08); color: #e2e8f0; font-size: 13px; cursor: pointer; }
       #bgCaption .bc-class { color: #94a3b8; margin-left: 6px; font-size: 11.5px; }
       #bgCaption .bc-target { margin: 6px 0 4px; color: #cbd5e1; font-size: 11.5px; }
-      #bgCaption .bc-badge { font-size: 10.5px; font-weight: 700; letter-spacing: .05em; padding: 2px 8px; border-radius: 999px; }
+      #bgCaption .bc-badge { font-size: 11px; font-weight: 700; letter-spacing: .05em; padding: 2px 8px; border-radius: 999px; }
       #bgCaption .bc-badge.before { background: rgba(244,63,94,.22); color: #fda4af; }
       #bgCaption .bc-badge.after { background: rgba(74,222,128,.2); color: #86efac; }
-      #bgCaption .bc-phase { display: flex; align-items: flex-start; gap: 8px; margin-top: 5px; padding: 3px 0 3px 6px; border-left: 3px solid transparent; opacity: .45; transition: opacity .3s, border-color .3s; }
+      #bgCaption .bc-phase { display: flex; align-items: flex-start; gap: 8px; margin-top: 5px; padding: 3px 0 3px 6px; border-left: 3px solid transparent; transition: border-color .3s; }
+      #bgCaption .bc-phase p { opacity: .72; transition: opacity .3s; }
+      #bgCaption .bc-phase.on p { opacity: 1; }
+      #bgCaption .bc-phase:not(.on) .bc-badge { filter: saturate(.55); }
       #bgCaption .bc-phase .bc-badge { flex: none; width: 74px; text-align: center; margin-top: 1px; }
-      #bgCaption .bc-phase.on { opacity: 1; }
       #bgCaption .bc-phase.p-before.on { border-left-color: #fb7185; }
       #bgCaption .bc-phase.p-after.on { border-left-color: #4ade80; }
       #bgCaption .bc-loop { display: block; width: 120px; height: 52px; margin: 6px auto 2px; overflow: visible; }
@@ -1651,9 +1676,20 @@
       #bgCaption .lobe.after { stroke: #4ade80; }
       #bgCaption .lobe.on { opacity: 1; }
       #bgCaption .bc-dot { fill: #fff; filter: drop-shadow(0 0 3px rgba(255,255,255,.9)); }
+      html[data-bg="day"] #bgCaption { background: rgba(255,255,255,.84); border-color: rgba(15,23,42,.14); color: #1e293b; box-shadow: 0 8px 24px rgba(15,60,100,.18); }
+      html[data-bg="day"] #bgCaption .bc-head b { color: #0f172a; }
+      html[data-bg="day"] #bgCaption .bc-class, html[data-bg="day"] #bgCaption .bc-detail h2, html[data-bg="day"] #bgCaption .bc-note { color: #64748b; }
+      html[data-bg="day"] #bgCaption .bc-target { color: #334155; }
+      html[data-bg="day"] #bgCaption .bc-badge.before { background: rgba(244,63,94,.14); color: #9f1239; }
+      html[data-bg="day"] #bgCaption .bc-badge.after { background: rgba(34,197,94,.16); color: #14532d; }
+      html[data-bg="day"] #bgCaption .bc-more { color: #0369a1; }
+      html[data-bg="day"] #bgCaption .lobe.before { stroke: #e11d48; }
+      html[data-bg="day"] #bgCaption .lobe.after { stroke: #16a34a; }
+      html[data-bg="day"] #bgCaption .bc-dot { fill: #0f172a; }
+      html[data-bg="day"] #bgCaption .bc-anim, html[data-bg="day"] #bgCaption .bc-theme { border-color: rgba(15,23,42,.25); background: rgba(15,23,42,.06); color: #1e293b; }
       #bgCaption p { margin: 0; }
       #bgCaption .bc-more { margin-top: 8px; background: none; border: 0; padding: 4px 0; min-height: 28px; color: #7dd3fc; font: 600 12px Inter, system-ui, sans-serif; cursor: pointer; }
-      #bgCaption .bc-detail h4 { margin: 8px 0 2px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: #94a3b8; }
+      #bgCaption .bc-detail h2 { margin: 8px 0 2px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: #94a3b8; }
       #bgCaption .bc-note { margin-top: 8px; font-size: 11px; color: #94a3b8; }
       #bgCaption [hidden] { display: none; }
       @media print { #bgCaption { display: none !important; } }`;
@@ -1663,19 +1699,36 @@
     const loopPath = (t0, t1) => { let d = ''; for (let i = 0; i <= 48; i++) { const p = loopPt(t0 + (t1 - t0) * i / 48); d += (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); } return d; };
     const cap = document.createElement('div');
     cap.id = 'bgCaption'; cap.hidden = true;
-    cap.innerHTML = '<div class="bc-head"><b class="bc-name"></b><span class="bc-class"></span></div>' +
+    cap.setAttribute('role', 'complementary'); cap.setAttribute('aria-label', 'About the 3D model');
+    cap.innerHTML = '<div class="bc-head"><b class="bc-name"></b><span class="bc-class"></span><span class="bc-btns"><button type="button" class="bc-theme" aria-label="Switch to day mode"></button><button type="button" class="bc-anim" aria-label="Pause animation"></button></span></div>' +
       '<div class="bc-target"></div>' +
       '<svg class="bc-loop" viewBox="0 0 120 52" aria-hidden="true"><path class="lobe before" d="' + loopPath(0, Math.PI) + '"/><path class="lobe after" d="' + loopPath(Math.PI, 2 * Math.PI) + '"/><circle class="bc-dot" r="4.2" cx="60" cy="26"/></svg>' +
       '<div class="bc-phase p-before"><span class="bc-badge before">NO DRUG</span><p class="bc-before"></p></div>' +
       '<div class="bc-phase p-after"><span class="bc-badge after">WITH DRUG</span><p class="bc-after"></p></div>' +
       '<button type="button" class="bc-more" aria-expanded="false">More about this model ▾</button>' +
-      '<div class="bc-detail" hidden><h4>In simple words</h4><p class="bc-eli5"></p><h4>How it works</h4><p class="bc-clin"></p>' +
-      '<h4>Used for</h4><p class="bc-use"></p><h4>Watch for</h4><p class="bc-watch"></p>' +
+      '<div class="bc-detail" hidden><h2>In simple words</h2><p class="bc-eli5"></p><h2>How it works</h2><p class="bc-clin"></p>' +
+      '<h2>Used for</h2><p class="bc-use"></p><h2>Watch for</h2><p class="bc-watch"></p>' +
       '<p class="bc-note">Educational visualization only: simplified, not medical advice. Follow your prescriber and the product label.</p></div>';
     document.body.appendChild(cap);
     const capQ = (sel) => cap.querySelector(sel);
     const capSet = (sel, v) => { const el = capQ(sel); if (el.textContent !== v) el.textContent = v; };
     const capDot = capQ('.bc-dot'), capMore = capQ('.bc-more'), capDetail = capQ('.bc-detail');
+    const capAnim = capQ('.bc-anim'), capTheme = capQ('.bc-theme');
+    function bgSyncTheme() {
+      const day = document.documentElement.dataset.bg === 'day';
+      capTheme.textContent = day ? '🌙' : '☀️';
+      capTheme.setAttribute('aria-label', day ? 'Switch to night mode' : 'Switch to day mode');
+      capTheme.title = capTheme.getAttribute('aria-label');
+    }
+    capTheme.addEventListener('click', () => window.NIR8Anatomy.setTheme(document.documentElement.dataset.bg === 'day' ? 'night' : 'day'));
+    bgSyncTheme();
+    function bgSyncBtn() {
+      capAnim.textContent = BG.paused ? '▶' : '⏸';
+      capAnim.setAttribute('aria-label', BG.paused ? 'Play animation' : 'Pause animation');
+      capAnim.title = BG.auto ? 'Paused automatically to save performance. Tap to play.' : (BG.paused ? 'Play animation' : 'Pause animation');
+    }
+    capAnim.addEventListener('click', () => window.NIR8Anatomy.setAnimated(BG.paused));
+    bgSyncBtn();
     capMore.addEventListener('click', () => {
       const open = capDetail.hidden;
       capDetail.hidden = !open;
@@ -1708,10 +1761,26 @@ const IDS = MEDICATIONS.map((m) => m.id);
         if (i < 0) { this.hide(); return false; }
         TL.t = 0; TL.last = performance.now();
         selectDrug(i, true);
-        camAnim.pos.sub(camAnim.target).multiplyScalar(1.0).add(camAnim.target); // pull back: it's a backdrop
+        camAnim.pos.sub(camAnim.target).multiplyScalar(1.0).add(camAnim.target);
+        if (BG.paused) TL.t = TL.half + 0.5;            // still frame shows the calm WITH DRUG state
+        const t0 = performance.now(); BG.warm = t0 + 2500; BG.settleUntil = t0 + 2500; BG.gaps.length = 0; bgSyncBtn();
         webglContainer.classList.add('on'); cap.hidden = false;
         if (!BG.running) { BG.running = true; clock.getDelta(); if (!BG.raf) animate(); }
         return true;
+      },
+      setAnimated(on) {
+        BG.paused = !on; BG.auto = false;
+        try { localStorage.setItem('nir8.bg.anim', on ? '1' : '0'); } catch (e) {}
+        const t0 = performance.now();
+        if (on) { BG.warm = t0 + 2500; BG.gaps.length = 0; if (webglContainer.classList.contains('on')) { BG.running = true; if (!BG.raf) animate(); } }
+        else BG.settleUntil = t0 + 300;
+        bgSyncBtn();
+      },
+      isAnimated: () => !BG.paused,
+      setTheme(t) {
+        document.documentElement.dataset.bg = t === 'day' ? 'day' : 'night';
+        try { localStorage.setItem('nir8.bg.theme', t === 'day' ? 'day' : 'night'); } catch (e) {}
+        bgSyncTheme();
       },
       hide() {
         webglContainer.classList.remove('on'); cap.hidden = true;

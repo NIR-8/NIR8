@@ -48,6 +48,7 @@
         }
     </style>
 
+    <script>try { if (localStorage.getItem("nir8.bg.theme") === "day") document.documentElement.dataset.bg = "day"; } catch (e) {}</script>
     <script type="importmap">
     { "imports": { "three": "/assets/js/three/three.module.min.js", "three/addons/": "/assets/js/three/addons/" } }
     </script>
@@ -121,7 +122,7 @@
         .product-group select { width: 100%; margin: 0; padding: var(--sel-pad, 5px) 4px; font-size: var(--sel-fs, 13px); text-align: left; }
         .menu-card .qty-tracker-card { order: var(--o-tracker, 3); flex: var(--w-tracker, 3) 1 190px; min-width: 0; margin: 0; padding: 2px 8px; }
         .menu-card .qty-tracker-item { gap: 0; }
-        .menu-card .qty-tracker-label { font-size: 9px; }
+        .menu-card .qty-tracker-label { font-size: 11px; }
         .menu-card .qty-tracker-value { font-size: 13px; line-height: 1.25; }
         .menu-card .hamburger-btn { order: 5; position: static; flex: none; width: 34px; height: 34px; font-size: 16px; box-shadow: none; margin-left: auto; z-index: auto; }
         .menu-card .quantity-warning-banner, .menu-card .lot-std-row, .menu-card .lot-assign-panel, .menu-card #manualStdRow { order: 9; flex: 1 1 100%; margin: 0; }
@@ -587,7 +588,7 @@
         }
         .gate-tools input { flex: 1; min-width: 0; }
         .gate-tools select { flex: none; max-width: 44%; cursor: pointer; }
-        .gate-count { padding: 0 20px 6px; font-size: 11px; font-weight: 600; letter-spacing: .3px; text-transform: uppercase; color: #5b636d; }
+        .gate-count { padding: 0 20px 6px; font-size: 12px; font-weight: 600; letter-spacing: .3px; text-transform: uppercase; color: #5b636d; }
         .gate-list { position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 8px 6px; }
         .gate-btn {
             display: flex; align-items: center; gap: 10px; width: 100%; min-height: var(--gate-row); margin: 0; padding: 0 12px;
@@ -638,12 +639,12 @@
         .gate-btn.single:first-child { margin-top: 2px; }
         .gate-btn.single:hover, .gate-btn.single:focus-visible { background: #d9ece1; color: #0f5132; }
         .gate-btn.single .gh-name { font-size: 15px; font-weight: 800; letter-spacing: .2px; text-transform: uppercase; overflow-wrap: anywhere; text-align: left; }
-        .gate-btn.single .gh-n { flex: none; font-size: 11px; font-weight: 600; color: #35604a; }
+        .gate-btn.single .gh-n { flex: none; font-size: 12px; font-weight: 600; color: #35604a; }
         .gate-btn.single.last { box-shadow: inset 3px 0 0 #157347; }
         .gate-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: 10px; padding: 8px 12px 6px; background: #e9f3ed; border-radius: 8px; color: #0f5132; }
         .gate-head:first-child { margin-top: 2px; }
         .gate-head .gh-name { font-size: 15px; font-weight: 800; letter-spacing: .2px; text-transform: uppercase; overflow-wrap: anywhere; }
-        .gate-head .gh-n { flex: none; font-size: 11px; font-weight: 600; color: #35604a; }
+        .gate-head .gh-n { flex: none; font-size: 12px; font-weight: 600; color: #35604a; }
         #xvarRow { margin-top: 8px; } #xvarRow:empty { display: none; }
         .product-label { font-size: 12pt; font-weight: 600; text-align: center; flex: 1; }
         @media print { .formula-spec-card, #productGate, .toast, .menu-card { display: none !important; } }
@@ -686,10 +687,10 @@
             .menu-card .qty-tracker-card { order: calc(var(--o-tracker, 3) + 2); flex: 1.4 1 52%; }
             footer {
                 position: static; margin-top: auto; z-index: auto;
-                font-size: 11px; line-height: 1.4; padding: 7px 6px;
+                font-size: 12px; line-height: 1.4; padding: 7px 6px;
                 width: 100%; box-sizing: border-box;
             }
-            footer .info-btn { min-height: 32px; padding: 2px 8px; font-size: 11px; }
+            footer .info-btn { min-height: 32px; padding: 2px 8px; font-size: 12px; }
             .reference-values { font-size: 10pt; }
             .calculator-container { width: 100%; padding: 8px 10px; }
             #acbCalculator { padding: 8px 6px; }
@@ -799,34 +800,45 @@
                 radial-gradient(800px 700px at 80% 85%, rgba(20,120,100,.40), transparent 70%),
                 linear-gradient(160deg, #0a1d33 0%, #08162a 55%, #050b16 100%);
             background-size: 140% 140%, 140% 140%, 100% 100%;
-            animation: bgDrift 45s ease-in-out infinite alternate;
         }
-        @keyframes bgDrift { from { background-position: 0% 0%, 100% 100%, 0 0; } to { background-position: 100% 60%, 0% 20%, 0 0; } }
         #bgStage { position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 0; transition: opacity .9s ease; }
         #bgStage.on { opacity: 1; }
         #bgStage canvas { display: block; width: 100%; height: 100%; pointer-events: none; }
-        @media (prefers-reduced-motion: reduce) { #bgGradient { animation: none; } }
 
         /* frosted-glass cards so the model shows through (calculation sheets stay white paper) */
         .calculator-container, .formula-spec-card {
-            background: rgba(255,255,255,.80);
+            background: rgba(255,255,255,.90);
             -webkit-backdrop-filter: blur(14px) saturate(1.15); backdrop-filter: blur(14px) saturate(1.15);
             border: 1px solid rgba(255,255,255,.35);
         }
         .formula-spec-card { border-left: 4px solid #157347; }
         .formula-spec-card.is-manual { border-left-color: #d98300; }
-        .menu-card { background: rgba(255,255,255,.84); }
+        .menu-card { background: rgba(255,255,255,.92); }
+        .tab-btn:not(.active) { color: #4b5563; }
+        .spec-product { color: #0f5c38; }
+        .is-manual .spec-product { color: #8a5200; }
         .qty-tracker-card { background: rgba(255,255,255,.6); border-color: rgba(255,255,255,.5); }
-        @media print { #bgGradient, #bgStage { display: none !important; } html { background: #fff; } }
+        /* DAY MODE: light gradient; the model is multiplied onto it so its glow stays visible */
+        html[data-bg="day"] { background: #cfe3f1; }
+        html[data-bg="day"] #bgGradient {
+            background:
+                radial-gradient(900px 700px at 25% 20%, rgba(255,255,255,.85), transparent 70%),
+                radial-gradient(800px 700px at 80% 85%, rgba(120,185,225,.55), transparent 70%),
+                linear-gradient(160deg, #e8f3fb 0%, #cfe3f1 55%, #b9d4e8 100%);
+            background-size: 140% 140%, 140% 140%, 100% 100%;
+        }
+        html[data-bg="day"] #bgStage { mix-blend-mode: multiply; }
+        html[data-bg="day"] .calculator-container, html[data-bg="day"] .formula-spec-card { border-color: rgba(15,23,42,.12); box-shadow: 0 4px 18px rgba(15,60,100,.12); }
+        @media print { #bgGradient, #bgStage { display: none !important; } html, html[data-bg] { background: #fff !important; } }
     </style>
 </head>
 <body>
     <div id="bgGradient" aria-hidden="true"></div>
     <div id="bgStage" aria-hidden="true"></div>
-    <h1 class="sr-only">NIR8 Calculators – Pharmaceutical Assay &amp; Formula Calculator</h1>
     <noscript>JavaScript is required.</noscript>
 
-    <div class="menu-card" id="menuCard">
+    <div class="menu-card" id="menuCard" role="banner">
+    <h1 class="sr-only">NIR8 Calculators – Pharmaceutical Assay &amp; Formula Calculator</h1>
     <div class="tab-bar" id="tabBar" role="tablist" aria-label="Calculators">
         <button type="button" class="tab-btn active" id="tabFormulaBtn" role="tab" aria-selected="true" aria-controls="formulaCalculator">Formula</button>
         <button type="button" class="tab-btn" id="tabAcbBtn" role="tab" aria-selected="false" aria-controls="acbCalculator">(A+C)-B</button>
@@ -877,7 +889,7 @@
         </div>
     </div>
 
-    <div id="pageGrid">
+    <div id="pageGrid" role="main">
     <div class="formula-spec-card" id="formulaSpecCard" aria-live="polite">
         <div class="spec-head">
             <span class="spec-product" id="specProduct"></span>
@@ -1041,10 +1053,10 @@
 
     <footer>
         Always double-check results.
-        <button type="button" class="info-btn" id="infoBtn" aria-label="Help and shortcuts">ℹ️ Help &amp; Shortcuts</button>
+        <button type="button" class="info-btn" id="infoBtn">ℹ️ Help &amp; Shortcuts</button>
     </footer>
 
-    <div class="fab-container" id="fabContainer">
+    <div class="fab-container" id="fabContainer" role="navigation" aria-label="Other tools">
         <a class="fab" href="vault" target="_blank" rel="noopener noreferrer" aria-label="Vault" title="Vault">🔐</a>
         <a class="fab" href="anatomy" target="_blank" rel="noopener noreferrer" aria-label="3D Anatomy Explorer" title="3D Anatomy Explorer">🫀</a>
     </div>
@@ -1307,7 +1319,7 @@
                             return { k, label: String(o.label || '').trim().slice(0, 30), def: o.def === '' || o.def == null || !Number.isFinite(Number(o.def)) ? '' : Number(o.def) };
                         });
                         if (p.hidden === true || (hiddenB && !batches.length)) return;   // hidden product, or every batch size of it is hidden
-                        prods.push({ id, name, formulas, moisture: p.moisture === 'lod' ? 'lod' : 'water', a: arr(p.a), c: arr(p.c), vars, batches });
+                        prods.push({ id, name, formulas, moisture: p.moisture === 'lod' ? 'lod' : 'water', a: arr(p.a), c: arr(p.c), vars, batches, model: ['none', 'valacyclovir', 'gabapentin', 'levetiracetam', 'eltrombopag', 'rosuvastatin', 'amlodipine', 'perindopril', 'sertraline', 'citalopram', 'guanfacine'].includes(p.model) ? p.model : '' });
                     });
                     out.products = prods;
                 }
@@ -1361,7 +1373,7 @@
         function buildProducts() {
             PRODUCTS = {};
             CFG.products.forEach(p => {
-                const base = { formulas: p.formulas, moisture: p.moisture, vars: p.vars || [] };
+                const base = { formulas: p.formulas, moisture: p.moisture, vars: p.vars || [], model: p.model || '' };
                 if (p.batches && p.batches.length) {
                     p.batches.forEach(b => {
                         PRODUCTS[vid(p.id, b.id)] = { ...base, name: p.name, a: b.a, c: b.c, noLot: !b.withLot, size: b.size, market: b.market, parent: p.id };
@@ -2058,7 +2070,8 @@
         let bgLoad = null, bgWant = null;
         function syncBackdrop(val) {
             const p = PRODUCTS[val], key = p ? String(p.name || '').toLowerCase().replace(/[^a-z0-9]/g, '') : '';
-            bgWant = (CFG && CFG.fixed && CFG.fixed.bg3d === false) ? null : (BG_MODELS.find(m => key.includes(m)) || null);
+            const pick = p && p.model;   // admin choice: '' = auto by name, 'none' = gradient only, or a model id
+            bgWant = (!p || pick === 'none' || (CFG && CFG.fixed && CFG.fixed.bg3d === false)) ? null : (BG_MODELS.includes(pick) ? pick : (BG_MODELS.find(m => key.includes(m)) || null));
             if (window.NIR8Anatomy) { bgWant ? window.NIR8Anatomy.show(bgWant) : window.NIR8Anatomy.hide(); return; }
             const saver = navigator.connection && navigator.connection.saveData;
             if (bgWant && !bgLoad && !saver) bgLoad = import('/assets/js/anatomy-bg.js').catch(() => { bgLoad = null; });
