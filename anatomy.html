@@ -24,7 +24,7 @@
     }
   </script>
 
-  <script>try{if(localStorage.getItem("nir8.bg.theme")==="day")document.documentElement.dataset.bg="day";}catch(e){}</script>
+  <script>try{localStorage.removeItem("nir8.bg.theme");}catch(e){}</script>
   <style>
     :root {
       --bg-void: #040812;
@@ -215,7 +215,7 @@
       position: fixed;
       top: 96px;
       left: 14px;
-      bottom: 14px;
+      max-height: calc(100vh - 110px);
       width: 315px;
       z-index: 15;
       background: var(--bg-panel);
@@ -292,7 +292,7 @@
     }
 
     .med-list {
-      flex: 1;
+      flex: 0 1 auto;
       overflow-y: auto;
       padding: 10px;
       display: flex;
@@ -823,13 +823,7 @@
     .tl-phases{display:flex;justify-content:center;gap:8px;margin:2px 0 4px}
     .tl-badge{font:700 10px 'JetBrains Mono',monospace;letter-spacing:.06em;padding:2px 8px;border-radius:999px;opacity:.45;transition:opacity .3s}
     .tl-badge.before{background:rgba(244,63,94,.22);color:#fda4af}.tl-badge.after{background:rgba(74,222,128,.2);color:#86efac}.tl-badge.on{opacity:1}
-    #tl-range{width:100%;margin:6px 0 2px;accent-color:#2dd4bf}
     .tl-row{display:flex;justify-content:space-between;align-items:center;font:600 11px 'JetBrains Mono',monospace;color:var(--text-muted)}
-    /* ── LIGHT MODE: the whole screen (3D view, panels, labels) is flipped to a light palette; hues are kept ── */
-    html[data-bg="day"]{background:#e8f1f8}
-    html[data-bg="day"] body{background:#e8f1f8}
-    html[data-bg="day"] body > *:not(script):not(style):not(noscript){filter:invert(1) hue-rotate(180deg)}
-    html[data-bg="day"] #webgl-container canvas{filter:brightness(1.12) saturate(1.2)}
     .pin-label-wrap:not(.active):not(:hover) .pin-leader-line,.pin-label-wrap:not(.active):not(:hover) .pin-pill span:last-child{display:none}
     .pin-label-wrap:not(.active):not(:hover) .pin-pill{padding:4px;border-radius:50%;background:rgba(4,8,18,.55)}
     @media (max-width:920px){.quick-facts{grid-template-columns:1fr}#quiz{top:64px;left:10px;right:10px;width:auto;max-height:42vh;overflow-y:auto}}
@@ -840,7 +834,7 @@
     .brand-card { padding: 8px 12px; } .brand-card h1 { font-size: 14px; margin: 0; }
     .camera-toolbar { gap: 6px; }
     .inspector-sheet { max-height: 46vh; overflow-y: auto; }
-    .explorer-sidebar { max-height: 60vh; }
+    .explorer-sidebar { max-height: min(60vh, calc(100vh - 110px)); height: auto; }
     @media (min-width: 921px) { .inspector-sheet { max-width: 360px; } }
 </style>
 </head>
@@ -863,17 +857,11 @@
     </div>
 
     <div class="camera-toolbar" id="camera-toolbar">
-      <button class="hud-btn active" data-preset="full" title="Full Body View">
+      <button class="hud-btn active" id="btn-full" data-preset="full" title="Full body with all parts (default)">
         <span>🧍 Full Body</span>
       </button>
-      <button class="hud-btn" data-preset="brain" title="Zoom to Head & Brain">
-        <span>🧠 Brain</span>
-      </button>
-      <button class="hud-btn" data-preset="chest" title="Zoom to Chest & Heart">
-        <span>🫀 Heart</span>
-      </button>
-      <button class="hud-btn" data-preset="abdomen" title="Zoom to Liver & Marrow">
-        <span>🦴 Marrow<span class="hide-mobile"> & Liver</span></span>
+      <button class="hud-btn" id="btn-iso" title="Show only the selected drug's organs inside the body (F)">
+        <span>🎯 Isolate</span>
       </button>
       <button class="hud-btn active" id="btn-orbit" title="Toggle Idle Orbit">
         <span>⟳ Orbit</span>
@@ -883,7 +871,6 @@
       </button>
       <button class="hud-btn" id="btn-tour" title="Guided Tour (T)"><span>▶ Tour</span></button>
       <button class="hud-btn" id="btn-quiz" title="Quiz Mode (Q)"><span>🎓 Quiz</span></button>
-      <button class="hud-btn" id="btn-theme" type="button" title="Light / dark mode" aria-label="Switch light or dark mode"><span id="theme-ico">☀️</span></button>
       <button class="hud-btn" id="btn-shot" title="Save Screenshot"><span>📷</span></button>
     </div>
   </header>
@@ -940,7 +927,6 @@
       <div class="tl">
         <svg class="tl-loop" id="tl-loop" viewBox="0 0 120 52" aria-hidden="true"><path class="lobe before" id="tl-lobe-b"/><path class="lobe after" id="tl-lobe-a"/><circle class="bc-dot" id="tl-dot" r="4.2" cx="60" cy="26"/></svg>
         <div class="tl-phases"><span class="tl-badge before" id="tl-bb">NO DRUG</span><span class="tl-badge after" id="tl-ba">WITH DRUG</span></div>
-        <input type="range" id="tl-range" min="0" max="10" step="0.05" value="0" aria-label="Timeline scrubber">
         <div class="tl-row"><button class="tour-btn" id="tl-play" type="button">⏸ Pause</button><span id="tl-time">0.0s / 10s</span></div>
       </div>
       <div class="moa-toggle-group" style="display:none">
@@ -1727,7 +1713,7 @@
 
     // ===== Real anatomy (NIH 3D Visible Human meshes, simplified & embedded) =====
     // Isolate mode: show only the selected drug's organ (toggle with F or the toolbar button)
-    const ISO = { on: true };
+    const ISO = { on: false };
     const LAYSTATE = { bones: true, lungs: true, kidneys: false, gut: false, vessels: false };
     const LAYBTN = {};
     let PARTS = null, LAYERS = null, BODY = null;
@@ -1765,17 +1751,6 @@
         lay.kidneys = L('kidneys', 0xf59e0b, 0.35); lay.gut = L('gut', 0xfda4af, 0.14);
         lay.vessels = grp.children[grp.children.length - 5];
         ['kidneys', 'gut', 'vessels'].forEach((k) => { lay[k].visible = false; });
-        const tb = document.getElementById('btn-pins').parentElement;
-        const isoBtn = document.createElement('button');
-        isoBtn.className = 'hud-btn active'; isoBtn.id = 'btn-iso'; isoBtn.title = 'Show only the selected drug\'s organ (F)';
-        isoBtn.innerHTML = '<span>🎯 Isolate</span>';
-        isoBtn.addEventListener('click', () => setIso(!ISO.on));
-        tb.appendChild(isoBtn);
-        [['bones', '🦴 Spine'], ['lungs', '🫁 Lungs'], ['kidneys', 'Kidneys'], ['gut', 'Gut'], ['vessels', 'Vessels']].forEach(([k, label]) => {
-          const b = document.createElement('button'); b.className = 'hud-btn'; b.innerHTML = '<span>' + label + '</span>';
-          b.addEventListener('click', () => { if (ISO.on) setIso(false); LAYSTATE[k] = !LAYSTATE[k]; });
-          LAYBTN[k] = b; tb.appendChild(b);
-        });
         masterGroup.add(grp);
         LAYERS = lay;
         BODY = masterGroup.children.find((g) => g.isGroup && g.children.some((c) => c.material === holoFresnelMaterial)) || { visible: true };
@@ -2146,7 +2121,6 @@
       document.getElementById('qf-watch').textContent = f.watch;
       try { history.replaceState(null, '', '#' + med.id); } catch (e) {}
       TL.t = 0; TL.last = performance.now();
-      document.querySelectorAll('[data-preset]').forEach((b) => b.classList.remove('active'));
 
       // Update 3D Target Ring & Rebuild Custom MoA Simulation
       targetRing.position.set(...med.pinPos);
@@ -2266,9 +2240,9 @@
       if (!btn) return;
 
       const presetKey = btn.dataset.preset;
-      if (presetKey && CAM_PRESETS[presetKey]) {
-        document.querySelectorAll('[data-preset]').forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
+      if (btn.id === 'btn-iso') { setIso(true); }
+      else if (presetKey && CAM_PRESETS[presetKey]) {
+        setIso(false);
         camAnim.active = true;
         camAnim.pos.copy(CAM_PRESETS[presetKey].pos);
         camAnim.target.copy(CAM_PRESETS[presetKey].target);
@@ -2500,7 +2474,7 @@
 
     // Auto timeline: 5s without drug -> 5s with drug, looping (scrub / pause supported)
     const TL = { t: 0, playing: true, len: 10, half: 5, last: performance.now() };
-    const tlRange = document.getElementById('tl-range'), tlTime = document.getElementById('tl-time'), tlPlay = document.getElementById('tl-play');
+    const tlTime = document.getElementById('tl-time'), tlPlay = document.getElementById('tl-play');
     // same infinity-loop (lemniscate) model as the home page: first half = NO DRUG, second half = WITH DRUG
     const loopPt = (t) => { const s = Math.sin(t), d = 1 + s * s; return [60 + 52 * Math.cos(t) / d, 26 + 52 * s * Math.cos(t) / d]; };
     const loopPath = (t0, t1) => { let d = ''; for (let i = 0; i <= 48; i++) { const p = loopPt(t0 + (t1 - t0) * i / 48); d += (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); } return d; };
@@ -2514,22 +2488,9 @@
       if (after !== isAfterDose) { isAfterDose = after; updateSimulatorUI(); }
       const p = loopPt(TL.t / TL.len * 2 * Math.PI); tlDot.setAttribute('cx', p[0].toFixed(2)); tlDot.setAttribute('cy', p[1].toFixed(2));
       tlLobeB.classList.toggle('on', !after); tlLobeA.classList.toggle('on', after); tlBB.classList.toggle('on', !after); tlBA.classList.toggle('on', after);
-      if (TL.playing) tlRange.value = TL.t;
       tlTime.textContent = TL.t.toFixed(1) + 's / ' + TL.len + 's · ' + (after ? 'WITH DRUG' : 'NO DRUG');
     }
-    (function () {
-      const btn = document.getElementById('btn-theme'), ico = document.getElementById('theme-ico');
-      const sync = () => { ico.textContent = document.documentElement.dataset.bg === 'day' ? '🌙' : '☀️'; };
-      btn.addEventListener('click', () => {
-        const day = document.documentElement.dataset.bg !== 'day';
-        if (day) document.documentElement.dataset.bg = 'day'; else delete document.documentElement.dataset.bg;
-        try { localStorage.setItem('nir8.bg.theme', day ? 'day' : 'night'); } catch (e) {}
-        sync();
-      });
-      sync();
-    })();
     tlPlay.addEventListener('click', () => { TL.playing = !TL.playing; TL.last = performance.now(); tlPlay.textContent = TL.playing ? '⏸ Pause' : '▶ Play'; });
-    tlRange.addEventListener('input', () => { TL.playing = false; tlPlay.textContent = '▶ Play'; TL.t = Number(tlRange.value); });
 
     // Keep the model clear of the side panels (shift the view into the free area)
     const sbEl = document.querySelector('.explorer-sidebar'), insEl = document.querySelector('.inspector-sheet');
@@ -2551,14 +2512,15 @@
     };
     function setIso(on) {
       ISO.on = on;
-      const b = document.getElementById('btn-iso'); if (b) b.classList.toggle('active', on);
+      const b = document.getElementById('btn-iso'), f = document.getElementById('btn-full');
+      if (b) b.classList.toggle('active', on); if (f) f.classList.toggle('active', !on);
       if (!on) renderMedicationList();
     }
     function applyIsolation() {
       if (!PARTS) return;
       const keep = new Set(ISO.on ? (SHOW[MEDICATIONS[activeMedIndex].simType] || []) : Object.keys(PARTS));
       Object.entries(PARTS).forEach(([k, objs]) => objs.forEach((o) => { o.visible = keep.has(k); }));
-      BODY.visible = !ISO.on;
+      BODY.visible = true;   // body stays; isolate only hides the other organs
       Object.keys(LAYERS).forEach((k) => {
         const on = !ISO.on && LAYSTATE[k];
         LAYERS[k].visible = on;
@@ -2646,13 +2608,10 @@
     window.addEventListener('load', () => {
       const hi = MEDICATIONS.findIndex((m) => m.id === location.hash.slice(1));
       if (hi >= 0) activeMedIndex = hi;
-      if (hi < 0) setIso(false);   // default: complete body with all its parts
+      setIso(false);   // default: full body with all its parts
       renderMedicationList();
       selectDrug(hi >= 0 ? hi : 5, hi >= 0);
-      if (hi < 0) {
-        camAnim.active = true; camAnim.pos.copy(CAM_PRESETS.full.pos); camAnim.target.copy(CAM_PRESETS.full.target);
-        const fb = document.querySelector('[data-preset="full"]'); if (fb) fb.classList.add('active');
-      }
+      camAnim.active = true; camAnim.pos.copy(CAM_PRESETS.full.pos); camAnim.target.copy(CAM_PRESETS.full.target);
       document.getElementById('btn-orbit').classList.toggle('active', controls.autoRotate);
       document.getElementById('boot').classList.add('done');
       animate();

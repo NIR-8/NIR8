@@ -1201,7 +1201,7 @@
             styles: {},
             src: null,
             hide: [],
-            fixed: { footer: true, tag: true, tagSide: 'right', bg3d: true },
+            fixed: { footer: true, tag: true, tagSide: 'right', bg3d: true, bgPop: true, bgPopT: 80 },
             // All of these are editable from Admin → Page options (no code needed)
             ui: {
                 pageTitle: 'NIR8 Calculators',
@@ -1344,6 +1344,8 @@
                     out.fixed.tag = raw.fixed.tag !== false;
                     out.fixed.tagSide = raw.fixed.tagSide === 'left' ? 'left' : 'right';
                     out.fixed.bg3d = raw.fixed.bg3d !== false;
+                    out.fixed.bgPop = raw.fixed.bgPop !== false;
+                    { const t = Number(raw.fixed.bgPopT); out.fixed.bgPopT = Number.isFinite(t) ? Math.min(95, Math.max(0, Math.round(t))) : 80; }
                 }
                 if (raw.ui && typeof raw.ui === 'object') {
                     const u = raw.ui, d = DEFAULT_CONFIG.ui;
@@ -1549,6 +1551,7 @@
         function applyFixed() {
             applyHide();
             try { if (currentProduct) syncBackdrop(currentProduct); } catch (e) {}   // admin on/off for the 3D background
+            { const pc = { on: CFG.fixed.bgPop !== false, transparency: CFG.fixed.bgPopT == null ? 80 : CFG.fixed.bgPopT }; window.__bgPopCfg = pc; try { if (window.NIR8Anatomy) window.NIR8Anatomy.setPopup(pc); } catch (e) {} }   // admin: drug popup on/off + transparency
             { const hd = document.getElementById('holdDays'), d = (CFG.ui || DEFAULT_CONFIG.ui).holdDays || 15;
               if (hd && !hd.dataset.touched) { hd.value = String(d); if (typeof updateHoldPeriod === 'function') updateHoldPeriod(); } }
             const f = CFG.fixed, u = CFG.ui || DEFAULT_CONFIG.ui, dock = document.getElementById('wuDock');
@@ -2088,7 +2091,7 @@
             const saver = navigator.connection && navigator.connection.saveData;
             if (bgWant && !bgLoad && !saver) bgLoad = import('/assets/js/anatomy-bg.js').catch(() => { bgLoad = null; });
         }
-        window.addEventListener('nir8-anatomy-ready', () => { if (bgWant) window.NIR8Anatomy.show(bgWant); });
+        window.addEventListener('nir8-anatomy-ready', () => { try { window.NIR8Anatomy.setPopup(window.__bgPopCfg); } catch (e) {} if (bgWant) window.NIR8Anatomy.show(bgWant); });
 
         function selectProduct(val) {
             const sel = document.getElementById('drugSelector');
