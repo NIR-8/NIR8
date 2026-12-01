@@ -824,13 +824,19 @@
     .tl-badge{font:700 10px 'JetBrains Mono',monospace;letter-spacing:.06em;padding:2px 8px;border-radius:999px;opacity:.45;transition:opacity .3s}
     .tl-badge.before{background:rgba(244,63,94,.22);color:#fda4af}.tl-badge.after{background:rgba(74,222,128,.2);color:#86efac}.tl-badge.on{opacity:1}
     .tl-row{display:flex;justify-content:space-between;align-items:center;font:600 11px 'JetBrains Mono',monospace;color:var(--text-muted)}
+    .hud-btn:disabled{opacity:.45;cursor:not-allowed}
+    .inspector-sheet.no-sel{display:none}
+    body.overview .pin-label-wrap:not(.active):not(:hover) .pin-leader-line{display:block}
+    body.overview .pin-label-wrap:not(.active):not(:hover) .pin-pill span:last-child{display:inline}
+    body.overview .pin-label-wrap:not(.active):not(:hover) .pin-pill{padding:3px 8px;border-radius:8px;background:rgba(4,8,18,.78);font-size:10px}
+    @media (max-width:920px){body.overview .explorer-sidebar{bottom:10px}}
     .pin-label-wrap:not(.active):not(:hover) .pin-leader-line,.pin-label-wrap:not(.active):not(:hover) .pin-pill span:last-child{display:none}
     .pin-label-wrap:not(.active):not(:hover) .pin-pill{padding:4px;border-radius:50%;background:rgba(4,8,18,.55)}
     @media (max-width:920px){.quick-facts{grid-template-columns:1fr}#quiz{top:64px;left:10px;right:10px;width:auto;max-height:42vh;overflow-y:auto}}
   
     /* ── MINIMAL MODE: declutter, no overlapping panels ── */
     .clinical-hud-grid, .brand-tag, .brand-card p, .category-pills, .insp-top-badges, .quick-facts, .insp-footer,
-    #btn-orbit, #btn-pins, #btn-tour, #btn-quiz, #btn-shot, .pin-label-wrap, #quiz, .tl-row, .tl-phases, .moa-toggle-group { display: none !important; }
+    #btn-orbit, #btn-pins, #btn-quiz, #btn-shot, #quiz, .tl-row, .tl-phases, .moa-toggle-group { display: none !important; }
     .brand-card { padding: 8px 12px; } .brand-card h1 { font-size: 14px; margin: 0; }
     .camera-toolbar { gap: 6px; }
     .inspector-sheet { max-height: 46vh; overflow-y: auto; }
@@ -838,7 +844,7 @@
     @media (min-width: 921px) { .inspector-sheet { max-width: 360px; } }
 </style>
 </head>
-<body>
+<body class="overview">
 
   <!-- 3D WebGL Viewport & CSS2D Overlay -->
   <div id="webgl-container" role="main" aria-label="3D anatomy viewer"></div>
@@ -860,7 +866,7 @@
       <button class="hud-btn active" id="btn-full" data-preset="full" title="Full body with all parts (default)">
         <span>🧍 Full Body</span>
       </button>
-      <button class="hud-btn" id="btn-iso" title="Show only the selected drug's organs inside the body (F)">
+      <button class="hud-btn" id="btn-iso" disabled title="Select a drug to isolate its organ (F)">
         <span>🎯 Isolate</span>
       </button>
       <button class="hud-btn active" id="btn-orbit" title="Toggle Idle Orbit">
@@ -2090,9 +2096,14 @@
       }
     }
 
+    let hasSel = false;
     function selectDrug(idx, glideCamera = true) {
       activeMedIndex = idx;
       const med = MEDICATIONS[idx];
+      hasSel = true; ISO.on = true; targetRing.visible = true;
+      document.body.classList.remove('overview');
+      document.querySelector('.inspector-sheet').classList.remove('no-sel');
+      syncModeBtns();
 
       // Update Inspector Text & Styling
       const catBadge = document.getElementById('insp-category');
@@ -2174,7 +2185,7 @@
         if (!visible) return;
 
         const btn = document.createElement('button');
-        btn.className = `med-card-btn ${idx === activeMedIndex ? 'active' : ''}`;
+        btn.className = `med-card-btn ${hasSel && idx === activeMedIndex ? 'active' : ''}`;
         btn.dataset.idx = idx;
         btn.innerHTML = `
           <span class="med-dot" style="background:${med.color}; box-shadow: 0 0 8px ${med.color};"></span>
@@ -2496,8 +2507,9 @@
     const sbEl = document.querySelector('.explorer-sidebar'), insEl = document.querySelector('.inspector-sheet');
     function applyViewOffset() {
       const W = window.innerWidth, H = window.innerHeight; let dx = 0, dy = 0;
-      if (W > 920) dx = (sbEl.getBoundingClientRect().right - (W - insEl.getBoundingClientRect().left)) / 2;
-      else dy = insEl.getBoundingClientRect().height / 2;
+      const none = insEl.classList.contains('no-sel');
+      if (W > 920) dx = (sbEl.getBoundingClientRect().right - (none ? 0 : W - insEl.getBoundingClientRect().left)) / 2;
+      else dy = none ? 0 : insEl.getBoundingClientRect().height / 2;
       camera.setViewOffset(W, H, -dx, dy, W, H);
     }
     new ResizeObserver(applyViewOffset).observe(insEl);
@@ -2510,11 +2522,27 @@
       amlodipine: ['heart', 'cardio'], perindopril: ['heart', 'cardio'],
       gabapentin: ['cord', 'nerves'], valacyclovir: ['cord', 'nerves']
     };
-    function setIso(on) {
-      ISO.on = on;
+    function syncModeBtns() {
       const b = document.getElementById('btn-iso'), f = document.getElementById('btn-full');
-      if (b) b.classList.toggle('active', on); if (f) f.classList.toggle('active', !on);
-      if (!on) renderMedicationList();
+      if (b) { b.classList.toggle('active', ISO.on); b.disabled = !hasSel; }
+      if (f) f.classList.toggle('active', !ISO.on);
+    }
+    function setIso(on) {
+      if (on) { if (!hasSel) return; ISO.on = true; syncModeBtns(); return; }
+      showOverview();
+    }
+    // Complete body with every pin; no drug selected, no inspector
+    function showOverview() {
+      stopTour();
+      hasSel = false; ISO.on = false;
+      document.body.classList.add('overview');
+      document.querySelector('.inspector-sheet').classList.add('no-sel');
+      clearSimulation(); targetRing.visible = false;
+      pinNodes.forEach((p) => { p.core.scale.setScalar(1.0); p.labelWrap.classList.remove('active'); });
+      renderMedicationList();
+      camAnim.active = true; camAnim.pos.copy(CAM_PRESETS.full.pos); camAnim.target.copy(CAM_PRESETS.full.target);
+      syncModeBtns();
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
     }
     function applyIsolation() {
       if (!PARTS) return;
@@ -2537,7 +2565,7 @@
       b.classList.remove('active'); b.innerHTML = '<span>▶ Tour</span>';
     }
     function tourStep() {
-      selectDrug((activeMedIndex + 1) % MEDICATIONS.length, true);
+      selectDrug(hasSel ? (activeMedIndex + 1) % MEDICATIONS.length : 0, true);
     }
     document.getElementById('btn-tour').addEventListener('click', (e) => {
       if (tourOn) return stopTour();
@@ -2592,8 +2620,8 @@
     window.addEventListener('keydown', (e) => {
       if (e.target.matches('input, textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
       const n = MEDICATIONS.length;
-      if (e.key === 'ArrowRight') selectDrug((activeMedIndex + 1) % n, true);
-      else if (e.key === 'ArrowLeft') selectDrug((activeMedIndex - 1 + n) % n, true);
+      if (e.key === 'ArrowRight') selectDrug(hasSel ? (activeMedIndex + 1) % n : 0, true);
+      else if (e.key === 'ArrowLeft') selectDrug(hasSel ? (activeMedIndex - 1 + n) % n : n - 1, true);
       else if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); tlPlay.click(); }
       else if (e.key.toLowerCase() === 'o') document.getElementById('btn-orbit').click();
       else if (e.key.toLowerCase() === 'p') document.getElementById('btn-pins').click();
@@ -2607,11 +2635,8 @@
     // Boot Application (supports deep links like #sertraline)
     window.addEventListener('load', () => {
       const hi = MEDICATIONS.findIndex((m) => m.id === location.hash.slice(1));
-      if (hi >= 0) activeMedIndex = hi;
-      setIso(false);   // default: full body with all its parts
-      renderMedicationList();
-      selectDrug(hi >= 0 ? hi : 5, hi >= 0);
-      camAnim.active = true; camAnim.pos.copy(CAM_PRESETS.full.pos); camAnim.target.copy(CAM_PRESETS.full.target);
+      if (hi >= 0) { renderMedicationList(); selectDrug(hi, true); }
+      else showOverview();   // start: complete body with all pins, nothing selected
       document.getElementById('btn-orbit').classList.toggle('active', controls.autoRotate);
       document.getElementById('boot').classList.add('done');
       animate();
