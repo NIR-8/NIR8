@@ -1692,6 +1692,21 @@
       #bgCaption .bc-detail h2 { margin: 8px 0 2px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: #94a3b8; }
       #bgCaption .bc-note { margin-top: 8px; font-size: 11px; color: #94a3b8; }
       #bgCaption [hidden] { display: none; }
+      /* compact by default so the calculator keeps the screen; tap the title to expand */
+      #bgCaption { left: 8px; bottom: 50px; width: min(300px, calc(100vw - 70px)); max-height: 34vh; padding: 5px 8px; border-radius: 10px; font-size: 11.5px; line-height: 1.35; }
+      #bgCaption .bc-head { cursor: pointer; flex-wrap: nowrap; }
+      #bgCaption .bc-head b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      #bgCaption .bc-chev { margin-left: 6px; font-size: 10px; opacity: .7; flex: none; }
+      #bgCaption .bc-btns { flex: none; }
+      #bgCaption .bc-anim, #bgCaption .bc-theme { width: 28px; height: 28px; font-size: 13px; }
+      #bgCaption.mini .bc-class, #bgCaption.mini .bc-target, #bgCaption.mini .bc-more, #bgCaption.mini .bc-detail,
+      #bgCaption.mini .bc-phase:not(.on), #bgCaption.mini .bc-note { display: none; }
+      #bgCaption .bc-loop { width: 84px; height: 36px; margin: 2px auto 0; }
+      #bgCaption.mini .bc-loop { float: left; margin: 2px 8px 0 0; width: 64px; height: 28px; }
+      #bgCaption.mini .bc-phase { margin-top: 2px; padding: 0; border-left: 0; }
+      #bgCaption.mini .bc-phase .bc-badge { width: auto; padding: 1px 6px; font-size: 9.5px; }
+      #bgCaption.mini .bc-phase p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 11px; }
+      #bgCaption .bc-phase { margin-top: 3px; }
       @media print { #bgCaption { display: none !important; } }`;
     document.head.appendChild(capStyle);
     // Infinity loop (lemniscate) split into two S-shaped halves: first half = NO DRUG (red), second half = WITH DRUG (green)
@@ -1699,8 +1714,10 @@
     const loopPath = (t0, t1) => { let d = ''; for (let i = 0; i <= 48; i++) { const p = loopPt(t0 + (t1 - t0) * i / 48); d += (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); } return d; };
     const cap = document.createElement('div');
     cap.id = 'bgCaption'; cap.hidden = true;
+    let capMini = true; try { capMini = localStorage.getItem('nir8.bg.capmini') !== '0'; } catch (e) {}
+    cap.classList.toggle('mini', capMini);
     cap.setAttribute('role', 'complementary'); cap.setAttribute('aria-label', 'About the 3D model');
-    cap.innerHTML = '<div class="bc-head"><b class="bc-name"></b><span class="bc-class"></span><span class="bc-btns"><button type="button" class="bc-theme" aria-label="Switch to day mode"></button><button type="button" class="bc-anim" aria-label="Pause animation"></button></span></div>' +
+    cap.innerHTML = '<div class="bc-head"><b class="bc-name"></b><span class="bc-chev" aria-hidden="true">▾</span><span class="bc-class"></span><span class="bc-btns"><button type="button" class="bc-theme" aria-label="Switch to day mode"></button><button type="button" class="bc-anim" aria-label="Pause animation"></button></span></div>' +
       '<div class="bc-target"></div>' +
       '<svg class="bc-loop" viewBox="0 0 120 52" aria-hidden="true"><path class="lobe before" d="' + loopPath(0, Math.PI) + '"/><path class="lobe after" d="' + loopPath(Math.PI, 2 * Math.PI) + '"/><circle class="bc-dot" r="4.2" cx="60" cy="26"/></svg>' +
       '<div class="bc-phase p-before"><span class="bc-badge before">NO DRUG</span><p class="bc-before"></p></div>' +
@@ -1720,6 +1737,15 @@
       capTheme.setAttribute('aria-label', day ? 'Switch to night mode' : 'Switch to day mode');
       capTheme.title = capTheme.getAttribute('aria-label');
     }
+    const capChev = capQ('.bc-chev');
+    function capSyncMini() { capChev.textContent = cap.classList.contains('mini') ? '▾' : '▴'; }
+    capQ('.bc-head').addEventListener('click', (e) => {
+      if (e.target.closest('.bc-btns')) return;
+      cap.classList.toggle('mini');
+      try { localStorage.setItem('nir8.bg.capmini', cap.classList.contains('mini') ? '1' : '0'); } catch (err) {}
+      capSyncMini();
+    });
+    capSyncMini();
     capTheme.addEventListener('click', () => window.NIR8Anatomy.setTheme(document.documentElement.dataset.bg === 'day' ? 'night' : 'day'));
     bgSyncTheme();
     function bgSyncBtn() {
