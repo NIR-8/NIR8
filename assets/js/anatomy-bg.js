@@ -1565,7 +1565,7 @@
       if (!PARTS) return;
       const keep = new Set(ISO.on ? (SHOW[MEDICATIONS[activeMedIndex].simType] || []) : Object.keys(PARTS));
       Object.entries(PARTS).forEach(([k, objs]) => objs.forEach((o) => { o.visible = keep.has(k); }));
-      BODY.visible = true;   // body shell stays; only the selected product's organs are shown inside it
+      BODY.visible = false;   // no body: only the selected product's organs are shown
       Object.keys(LAYERS).forEach((k) => {
         const on = !ISO.on && LAYSTATE[k];
         LAYERS[k].visible = on;
@@ -1698,25 +1698,23 @@
       @media print { #bgCaption { display: none !important; } }
       #bgCaption { display: none !important; }
       /* Minimal beating popup: drug name + with / without drug effect. Background transparency is admin-controlled. */
-      #bgPop { --pa: .2; position: fixed; left: 6px; top: 42%; z-index: 8; width: 132px; box-sizing: border-box; padding: 6px 8px; border-radius: 12px;
-        pointer-events: none; text-align: center; font: 600 10.5px/1.3 Inter, system-ui, sans-serif; color: #e2e8f0;
+      #bgPop { --pa: .2; position: fixed; left: 4px; top: 42%; z-index: 8; width: 96px; box-sizing: border-box; padding: 3px 5px; border-radius: 8px;
+        pointer-events: none; text-align: center; font: 600 9px/1.2 Inter, system-ui, sans-serif; color: #e2e8f0;
         background: rgba(8,15,29,var(--pa)); border: 1px solid rgba(148,163,184,calc(var(--pa) * 1.2));
-        text-shadow: 0 1px 3px rgba(0,0,0,.9); animation: bgPopBeat 1.3s ease-in-out infinite; transform-origin: left center; }
+        text-shadow: 0 1px 3px rgba(0,0,0,.9); }
       #bgPop[hidden] { display: none; }
-      #bgPop .bp-name { font-weight: 800; font-size: 12px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      #bgPop .bp-loop { display: block; width: 64px; height: 28px; margin: 2px auto; overflow: visible; }
+      #bgPop .bp-name { font-weight: 800; font-size: 10px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      #bgPop .bp-loop { display: block; width: 44px; height: 19px; margin: 1px auto; overflow: visible; }
       #bgPop .lobe { fill: none; stroke-width: 3.6; stroke-linecap: round; opacity: .3; transition: opacity .3s; }
       #bgPop .lobe.before { stroke: #fb7185; } #bgPop .lobe.after { stroke: #4ade80; } #bgPop .lobe.on { opacity: 1; }
       #bgPop .bp-dot { fill: #fff; }
-      #bgPop .bp-eff { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-weight: 500; font-size: 10px; color: #cbd5e1; }
-      #bgPop .bp-tag { font-size: 9px; font-weight: 800; letter-spacing: .06em; }
+      #bgPop .bp-eff { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-weight: 500; font-size: 8.5px; color: #cbd5e1; }
+      #bgPop .bp-tag { display: none; }
       #bgPop.is-before .bp-tag { color: #fda4af; } #bgPop.is-after .bp-tag { color: #86efac; }
       html[data-bg="day"] #bgPop { color: #1e293b; background: rgba(255,255,255,var(--pa)); border-color: rgba(15,23,42,calc(var(--pa) * .8)); text-shadow: 0 1px 2px rgba(255,255,255,.9); }
       html[data-bg="day"] #bgPop .bp-name { color: #0f172a; } html[data-bg="day"] #bgPop .bp-eff { color: #334155; } html[data-bg="day"] #bgPop .bp-dot { fill: #0f172a; }
       html[data-bg="day"] #bgPop.is-before .bp-tag { color: #9f1239; } html[data-bg="day"] #bgPop.is-after .bp-tag { color: #14532d; }
-      @keyframes bgPopBeat { 0%, 100% { transform: scale(1); } 14% { transform: scale(1.07); } 28% { transform: scale(1); } 42% { transform: scale(1.1); } 60% { transform: scale(1); } }
-      @media (prefers-reduced-motion: reduce) { #bgPop { animation: none; } }
-      @media (max-width: 700px) { #bgPop { width: 112px; top: auto; bottom: 64px; padding: 5px 6px; } }
+      @media (max-width: 700px) { #bgPop { width: 88px; top: auto; bottom: 64px; } }
       @media print { #bgPop { display: none !important; } }
     `;
     document.head.appendChild(capStyle);
@@ -1786,7 +1784,7 @@
       capSet('.bc-name', med.name); capSet('.bc-class', med.drugClass);
       { const n = popQ('.bp-name'); if (n.textContent !== med.name) n.textContent = med.name;
         pop.classList.toggle('is-before', !isAfterDose); pop.classList.toggle('is-after', isAfterDose);
-        const tg = isAfterDose ? 'WITH DRUG' : 'NO DRUG', ef = (isAfterDose ? med.afterText.replace(/^Active Dose:\s*/, '') : med.beforeText.replace(/^Untreated:\s*/, ''));
+        const tg = isAfterDose ? 'WITH DRUG' : 'NO DRUG', ef = med.eli5;
         if (popQ('.bp-tag').textContent !== tg) popQ('.bp-tag').textContent = tg; if (popQ('.bp-eff').textContent !== ef) popQ('.bp-eff').textContent = ef;
         popQ('.lobe.before').classList.toggle('on', !isAfterDose); popQ('.lobe.after').classList.toggle('on', isAfterDose); }
       capSet('.bc-target', 'Target: ' + med.targetSite);
@@ -1810,8 +1808,7 @@ const IDS = MEDICATIONS.map((m) => m.id);
         const i = IDS.indexOf(id);
         if (i < 0) { this.hide(); return false; }
         TL.t = 0; TL.last = performance.now();
-        selectDrug(i, false);
-        camAnim.active = true; camAnim.pos.copy(CAM_PRESETS.full.pos); camAnim.target.copy(CAM_PRESETS.full.target);   // whole body in view, only this product's organs inside it
+        selectDrug(i, true);   // glide to the organ
         if (BG.paused) TL.t = TL.half + 0.5;            // still frame shows the calm WITH DRUG state
         const t0 = performance.now(); BG.warm = t0 + 2500; BG.settleUntil = t0 + 2500; BG.gaps.length = 0; bgSyncBtn();
         webglContainer.classList.add('on'); cap.hidden = true; pop.hidden = !POP.on;
