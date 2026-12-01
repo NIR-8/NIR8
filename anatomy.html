@@ -24,6 +24,7 @@
     }
   </script>
 
+  <script>try{if(localStorage.getItem("nir8.bg.theme")==="day")document.documentElement.dataset.bg="day";}catch(e){}</script>
   <style>
     :root {
       --bg-void: #040812;
@@ -814,14 +815,21 @@
     #quiz .opt.right{border-color:var(--accent-teal);background:rgba(45,212,191,.2)}
     #quiz .opt.wrong{border-color:var(--accent-rose);background:rgba(251,113,133,.18)}
     #quiz .qfb{font-size:11.5px;color:var(--text-muted);line-height:1.4;margin:8px 0}
-    .tl{margin:8px 0}
-    .tl-bar{position:relative;display:flex;height:22px;border-radius:8px;overflow:hidden;font:700 10px 'JetBrains Mono',monospace;letter-spacing:.06em;text-transform:uppercase}
-    .tl-seg{flex:1;display:grid;place-items:center}
-    .tl-before{background:rgba(249,115,22,.22);color:#fdba74}
-    .tl-after{background:rgba(45,212,191,.22);color:#5eead4}
-    .tl-head{position:absolute;top:0;bottom:0;left:0;width:2px;background:#fff;box-shadow:0 0 8px #fff}
+    .tl{margin:6px 0}
+    .tl-loop{display:block;width:150px;height:65px;margin:2px auto;overflow:visible}
+    .tl-loop .lobe{fill:none;stroke-width:3.4;stroke-linecap:round;opacity:.28;transition:opacity .3s}
+    .tl-loop .lobe.before{stroke:#fb7185}.tl-loop .lobe.after{stroke:#4ade80}.tl-loop .lobe.on{opacity:1}
+    .tl-loop .bc-dot{fill:#fff;filter:drop-shadow(0 0 3px rgba(255,255,255,.9))}
+    .tl-phases{display:flex;justify-content:center;gap:8px;margin:2px 0 4px}
+    .tl-badge{font:700 10px 'JetBrains Mono',monospace;letter-spacing:.06em;padding:2px 8px;border-radius:999px;opacity:.45;transition:opacity .3s}
+    .tl-badge.before{background:rgba(244,63,94,.22);color:#fda4af}.tl-badge.after{background:rgba(74,222,128,.2);color:#86efac}.tl-badge.on{opacity:1}
     #tl-range{width:100%;margin:6px 0 2px;accent-color:#2dd4bf}
     .tl-row{display:flex;justify-content:space-between;align-items:center;font:600 11px 'JetBrains Mono',monospace;color:var(--text-muted)}
+    /* ── LIGHT MODE: the whole screen (3D view, panels, labels) is flipped to a light palette; hues are kept ── */
+    html[data-bg="day"]{background:#e8f1f8}
+    html[data-bg="day"] body{background:#e8f1f8}
+    html[data-bg="day"] body > *:not(script):not(style):not(noscript){filter:invert(1) hue-rotate(180deg)}
+    html[data-bg="day"] #webgl-container canvas{filter:brightness(1.12) saturate(1.2)}
     .pin-label-wrap:not(.active):not(:hover) .pin-leader-line,.pin-label-wrap:not(.active):not(:hover) .pin-pill span:last-child{display:none}
     .pin-label-wrap:not(.active):not(:hover) .pin-pill{padding:4px;border-radius:50%;background:rgba(4,8,18,.55)}
     @media (max-width:920px){.quick-facts{grid-template-columns:1fr}#quiz{top:64px;left:10px;right:10px;width:auto;max-height:42vh;overflow-y:auto}}
@@ -866,6 +874,7 @@
       </button>
       <button class="hud-btn" id="btn-tour" title="Guided Tour (T)"><span>▶ Tour</span></button>
       <button class="hud-btn" id="btn-quiz" title="Quiz Mode (Q)"><span>🎓 Quiz</span></button>
+      <button class="hud-btn" id="btn-theme" type="button" title="Light / dark mode" aria-label="Switch light or dark mode"><span id="theme-ico">☀️</span></button>
       <button class="hud-btn" id="btn-shot" title="Save Screenshot"><span>📷</span></button>
     </div>
   </header>
@@ -920,7 +929,8 @@
         <span class="moa-state-status" id="moa-status-badge">AFTER DOSE</span>
       </div>
       <div class="tl">
-        <div class="tl-bar"><div class="tl-seg tl-before">Without drug · 5s</div><div class="tl-seg tl-after">With drug · 5s</div><div class="tl-head" id="tl-head"></div></div>
+        <svg class="tl-loop" id="tl-loop" viewBox="0 0 120 52" aria-hidden="true"><path class="lobe before" id="tl-lobe-b"/><path class="lobe after" id="tl-lobe-a"/><circle class="bc-dot" id="tl-dot" r="4.2" cx="60" cy="26"/></svg>
+        <div class="tl-phases"><span class="tl-badge before" id="tl-bb">NO DRUG</span><span class="tl-badge after" id="tl-ba">WITH DRUG</span></div>
         <input type="range" id="tl-range" min="0" max="10" step="0.05" value="0" aria-label="Timeline scrubber">
         <div class="tl-row"><button class="tour-btn" id="tl-play" type="button">⏸ Pause</button><span id="tl-time">0.0s / 10s</span></div>
       </div>
@@ -2481,16 +2491,34 @@
 
     // Auto timeline: 5s without drug -> 5s with drug, looping (scrub / pause supported)
     const TL = { t: 0, playing: true, len: 10, half: 5, last: performance.now() };
-    const tlHead = document.getElementById('tl-head'), tlRange = document.getElementById('tl-range'), tlTime = document.getElementById('tl-time'), tlPlay = document.getElementById('tl-play');
+    const tlRange = document.getElementById('tl-range'), tlTime = document.getElementById('tl-time'), tlPlay = document.getElementById('tl-play');
+    // same infinity-loop (lemniscate) model as the home page: first half = NO DRUG, second half = WITH DRUG
+    const loopPt = (t) => { const s = Math.sin(t), d = 1 + s * s; return [60 + 52 * Math.cos(t) / d, 26 + 52 * s * Math.cos(t) / d]; };
+    const loopPath = (t0, t1) => { let d = ''; for (let i = 0; i <= 48; i++) { const p = loopPt(t0 + (t1 - t0) * i / 48); d += (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); } return d; };
+    const tlLobeB = document.getElementById('tl-lobe-b'), tlLobeA = document.getElementById('tl-lobe-a'), tlDot = document.getElementById('tl-dot');
+    const tlBB = document.getElementById('tl-bb'), tlBA = document.getElementById('tl-ba');
+    tlLobeB.setAttribute('d', loopPath(0, Math.PI)); tlLobeA.setAttribute('d', loopPath(Math.PI, 2 * Math.PI));
     function tlTick() {
       const n = performance.now(), dt = Math.min((n - TL.last) / 1000, 0.1); TL.last = n;
       if (TL.playing) TL.t = (TL.t + dt) % TL.len;
       const after = TL.t >= TL.half;
       if (after !== isAfterDose) { isAfterDose = after; updateSimulatorUI(); }
-      tlHead.style.left = (TL.t / TL.len * 100) + '%';
+      const p = loopPt(TL.t / TL.len * 2 * Math.PI); tlDot.setAttribute('cx', p[0].toFixed(2)); tlDot.setAttribute('cy', p[1].toFixed(2));
+      tlLobeB.classList.toggle('on', !after); tlLobeA.classList.toggle('on', after); tlBB.classList.toggle('on', !after); tlBA.classList.toggle('on', after);
       if (TL.playing) tlRange.value = TL.t;
       tlTime.textContent = TL.t.toFixed(1) + 's / ' + TL.len + 's · ' + (after ? 'WITH DRUG' : 'NO DRUG');
     }
+    (function () {
+      const btn = document.getElementById('btn-theme'), ico = document.getElementById('theme-ico');
+      const sync = () => { ico.textContent = document.documentElement.dataset.bg === 'day' ? '🌙' : '☀️'; };
+      btn.addEventListener('click', () => {
+        const day = document.documentElement.dataset.bg !== 'day';
+        if (day) document.documentElement.dataset.bg = 'day'; else delete document.documentElement.dataset.bg;
+        try { localStorage.setItem('nir8.bg.theme', day ? 'day' : 'night'); } catch (e) {}
+        sync();
+      });
+      sync();
+    })();
     tlPlay.addEventListener('click', () => { TL.playing = !TL.playing; TL.last = performance.now(); tlPlay.textContent = TL.playing ? '⏸ Pause' : '▶ Play'; });
     tlRange.addEventListener('input', () => { TL.playing = false; tlPlay.textContent = '▶ Play'; TL.t = Number(tlRange.value); });
 

@@ -829,6 +829,14 @@
         }
         html[data-bg="day"] #bgStage { mix-blend-mode: multiply; }
         html[data-bg="day"] .calculator-container, html[data-bg="day"] .formula-spec-card { border-color: rgba(15,23,42,.12); box-shadow: 0 4px 18px rgba(15,60,100,.12); }
+        /* LIGHT MODE for the whole screen: footer, dock, floating buttons and the model caption follow the day theme */
+        html[data-bg="day"] footer { background: rgba(255,255,255,.9); color: #1e293b; border-top: 1px solid rgba(15,23,42,.12); }
+        html[data-bg="day"] .info-btn { color: #0369a1; }
+        html[data-bg="day"] .info-btn:hover { color: #0c4a6e; }
+        html[data-bg="day"] .toast { background: #1e293b; color: #fff; }
+        html[data-bg="day"] .menu-card { background: rgba(255,255,255,.94); }
+        html[data-bg="day"] .qty-tracker-card { background: rgba(255,255,255,.8); border-color: rgba(15,23,42,.1); }
+        .fab.theme-fab { font-size: 18px; }
         @media print { #bgGradient, #bgStage { display: none !important; } html, html[data-bg] { background: #fff !important; } }
     </style>
 </head>
@@ -1057,6 +1065,7 @@
     </footer>
 
     <div class="fab-container" id="fabContainer" role="navigation" aria-label="Other tools">
+        <button type="button" class="fab theme-fab" id="themeFab" aria-label="Switch light or dark mode" title="Light / dark mode">☀️</button>
         <a class="fab" href="vault" target="_blank" rel="noopener noreferrer" aria-label="Vault" title="Vault">🔐</a>
         <a class="fab" href="anatomy" target="_blank" rel="noopener noreferrer" aria-label="3D Anatomy Explorer" title="3D Anatomy Explorer">🫀</a>
     </div>
@@ -1650,7 +1659,7 @@
             }
             return 'body>' + p.join('>');
         }
-        const BUILD = '2026-11-16c';   // bump whenever this file changes: admin "HTML editor" overrides only apply to the build they were made on
+        const BUILD = '2026-12-01a';   // bump whenever this file changes: admin "HTML editor" overrides only apply to the build they were made on
         function initEditor() {
             const st = window.__ST = window.__ST || {};
             let on = false, el = null, key = '', drag = null, hov = null;
@@ -2840,6 +2849,18 @@
 
     <script>
     (function () {
+        // Light / dark mode for the whole screen (shared with the 3D model caption and the anatomy page)
+        (function () {
+            const fab = document.getElementById('themeFab'), meta = document.querySelector('meta[name="theme-color"]');
+            const sync = () => { const day = document.documentElement.dataset.bg === 'day'; fab.textContent = day ? '🌙' : '☀️'; if (meta) meta.content = day ? '#cfe3f1' : '#050b16'; };
+            fab.addEventListener('click', () => {
+                const day = document.documentElement.dataset.bg !== 'day';
+                if (window.NIR8Anatomy) window.NIR8Anatomy.setTheme(day ? 'day' : 'night');
+                else { if (day) document.documentElement.dataset.bg = 'day'; else delete document.documentElement.dataset.bg; try { localStorage.setItem('nir8.bg.theme', day ? 'day' : 'night'); } catch (e) {} }
+                sync();
+            });
+            window.addEventListener('nir8-anatomy-ready', sync); sync();
+        })();
         const hamburger    = document.getElementById('hamburgerBtn');
         const fabContainer = document.getElementById('fabContainer');
         const dock         = document.getElementById('wuDock');

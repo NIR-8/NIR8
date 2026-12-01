@@ -595,7 +595,7 @@ table.btable { border-collapse:collapse; width:100%; min-width:760px; }
   const api = { diffConfig, isReverted, revertChange, COLS, MINW, MAXLOTS, BLOCKS, BLOCK_IDS, STD, DEFAULT_CONFIG, ROMAN, clone, clampInt, slug,
     tokenize, toExpr, toPretty, evaluate, checkFormula, sanitizeStyles, formulaVars, ELEMENTS, ELEMENT_KEYS,
     rowSum, locate, defaultRows, fitRow, resizeBlock, setBlockHeight, moveBlock, sanitizeLayout,
-    sanitizeConfig, validateForPublish, newProduct, resizeLots };
+    sanitizeConfig, validateForPublish, newProduct, resizeLots, BG_MODELS };
   root.NIR8Core = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -762,7 +762,7 @@ table.btable { border-collapse:collapse; width:100%; min-width:760px; }
           h('select', { 'aria-label': '3D model', onchange: (e) => { p.model = e.target.value; commit(false); } },
             h('option', { value: '', selected: !p.model }, 'Auto (match by product name)'),
             h('option', { value: 'none', selected: p.model === 'none' }, 'None (calm gradient only)'),
-            BG_MODELS.map((m) => h('option', { value: m, selected: p.model === m }, m.charAt(0).toUpperCase() + m.slice(1)))),
+            C.BG_MODELS.map((m) => h('option', { value: m, selected: p.model === m }, m.charAt(0).toUpperCase() + m.slice(1)))),
           h('span', { class: 'muted' }, 'Auto shows a model only if the name contains one of the 10 drugs. Pick None for combination products.')),
         (p.batches || []).length ? null : h('div', { class: 'row gap mt' }, h('span', {}, 'Number of lots in the (A+C)-B table'),
           stepper(p.a.length, 1, C.MAXLOTS, (v) => { C.resizeLots(p, v); commit(); }, 'Lots'))),

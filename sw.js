@@ -4,7 +4,7 @@
    - Everything else on this site (js/css/icons/manifest): served from cache, refreshed in the background.
    - Never touched: other websites (Firestore, web3forms), /admin and /vault pages, non-GET requests.
    When you change fonts, Three.js or anatomy-data.js, bump VERSION so devices re-download them. */
-const VERSION = 'nir8-v1';
+const VERSION = 'nir8-v2';
 const SHELL = VERSION + '-shell';
 const RUNTIME = VERSION + '-runtime';
 
