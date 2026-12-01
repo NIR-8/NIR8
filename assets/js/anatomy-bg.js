@@ -297,9 +297,9 @@
 
     const bloomPass = new UnrealBloomPass(
       new THREE.Vector2(window.innerWidth, window.innerHeight),
-      0.62, // strength
-      0.55, // radius
-      0.72  // threshold so only emissive organs/nodes glow cleanly
+      1.05, // strength
+      0.85, // radius
+      0.55  // threshold so only emissive organs/nodes glow cleanly
     );
     composer.addPass(bloomPass);
     bloomPass.enabled = !LOW_POWER;
@@ -1707,7 +1707,13 @@
       #bgCaption.mini .bc-phase .bc-badge { width: auto; padding: 1px 6px; font-size: 9.5px; }
       #bgCaption.mini .bc-phase p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 11px; }
       #bgCaption .bc-phase { margin-top: 3px; }
-      @media print { #bgCaption { display: none !important; } }`;
+      @media print { #bgCaption { display: none !important; } }
+      #bgCaption { display: none !important; }
+      #bgText { position: fixed; inset: 0; z-index: -1; pointer-events: none; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 24px; font-family: Inter, system-ui, sans-serif; transition: opacity .6s ease; }
+      #bgText[hidden] { display: none; }
+      #bgText .bt-name { font-weight: 800; font-size: clamp(40px, 11vw, 150px); line-height: 1; letter-spacing: -.02em; color: rgba(125,235,215,.13); text-shadow: 0 0 40px rgba(60,220,200,.45), 0 0 90px rgba(60,160,255,.3); }\n      #bgText .bt-sub { margin-top: 10px; font-size: clamp(12px, 2.4vw, 20px); letter-spacing: .24em; text-transform: uppercase; color: rgba(150,235,225,.4); text-shadow: 0 0 18px rgba(60,220,200,.55); }
+      html[data-bg="day"] #bgText .bt-name { color: rgba(14,90,120,.10); text-shadow: 0 0 36px rgba(255,255,255,.9), 0 0 70px rgba(40,140,200,.25); }
+      html[data-bg="day"] #bgText .bt-sub { color: rgba(15,80,110,.45); text-shadow: 0 0 14px rgba(255,255,255,.9); }`;
     document.head.appendChild(capStyle);
     // Infinity loop (lemniscate) split into two S-shaped halves: first half = NO DRUG (red), second half = WITH DRUG (green)
     const loopPt = (t) => { const s = Math.sin(t), d = 1 + s * s; return [60 + 52 * Math.cos(t) / d, 26 + 52 * s * Math.cos(t) / d]; };
@@ -1727,6 +1733,9 @@
       '<h2>Used for</h2><p class="bc-use"></p><h2>Watch for</h2><p class="bc-watch"></p>' +
       '<p class="bc-note">Educational visualization only: simplified, not medical advice. Follow your prescriber and the product label.</p></div>';
     document.body.appendChild(cap);
+    const bgText = document.createElement('div'); bgText.id = 'bgText'; bgText.hidden = true; bgText.setAttribute('aria-hidden', 'true');
+    bgText.innerHTML = '<div class="bt-name"></div><div class="bt-sub"></div>';
+    { const st = document.getElementById('bgStage'); if (st && st.parentNode) st.parentNode.insertBefore(bgText, st); else document.body.appendChild(bgText); }
     const capQ = (sel) => cap.querySelector(sel);
     const capSet = (sel, v) => { const el = capQ(sel); if (el.textContent !== v) el.textContent = v; };
     const capDot = capQ('.bc-dot'), capMore = capQ('.bc-more'), capDetail = capQ('.bc-detail');
@@ -1765,6 +1774,7 @@
     function updateCaption(med) {
       const f = FACTS[med.id] || { use: '', watch: '' };
       capSet('.bc-name', med.name); capSet('.bc-class', med.drugClass);
+      { const n = bgText.querySelector('.bt-name'), t = bgText.querySelector('.bt-sub'); if (n.textContent !== med.name) n.textContent = med.name; const tg = String(med.targetSite || ''); if (t.textContent !== tg) t.textContent = tg; }
       capSet('.bc-target', 'Target: ' + med.targetSite);
       capQ('.p-before').classList.toggle('on', !isAfterDose);
       capQ('.p-after').classList.toggle('on', isAfterDose);
@@ -1790,7 +1800,7 @@ const IDS = MEDICATIONS.map((m) => m.id);
         camAnim.pos.sub(camAnim.target).multiplyScalar(1.0).add(camAnim.target);
         if (BG.paused) TL.t = TL.half + 0.5;            // still frame shows the calm WITH DRUG state
         const t0 = performance.now(); BG.warm = t0 + 2500; BG.settleUntil = t0 + 2500; BG.gaps.length = 0; bgSyncBtn();
-        webglContainer.classList.add('on'); cap.hidden = false;
+        webglContainer.classList.add('on'); cap.hidden = true; bgText.hidden = false;
         if (!BG.running) { BG.running = true; clock.getDelta(); if (!BG.raf) animate(); }
         return true;
       },
@@ -1809,7 +1819,7 @@ const IDS = MEDICATIONS.map((m) => m.id);
         bgSyncTheme();
       },
       hide() {
-        webglContainer.classList.remove('on'); cap.hidden = true;
+        webglContainer.classList.remove('on'); cap.hidden = true; bgText.hidden = true;
         BG.running = false;
       }
     };
