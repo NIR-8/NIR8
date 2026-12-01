@@ -2047,6 +2047,9 @@
             });
             updateProgress();
             updateSheetScale();
+            // animation + model only while there are no calculation cards
+            const bgHas = calculationCount > 0;
+            if (typeof currentProduct !== 'undefined' && currentProduct && bgHas !== window.__bgHas) { window.__bgHas = bgHas; syncBackdrop(currentProduct); }
         }
 
         function renderFormulaCardVisibility() {
@@ -2080,7 +2083,7 @@
         function syncBackdrop(val) {
             const p = PRODUCTS[val], key = p ? String(p.name || '').toLowerCase().replace(/[^a-z0-9]/g, '') : '';
             const pick = p && p.model;   // admin choice: '' = auto by name, 'none' = gradient only, or a model id
-            bgWant = (!p || pick === 'none' || (CFG && CFG.fixed && CFG.fixed.bg3d === false)) ? null : (BG_MODELS.includes(pick) ? pick : (BG_MODELS.find(m => key.includes(m)) || null));
+            bgWant = (!p || calculationCount > 0 || pick === 'none' || (CFG && CFG.fixed && CFG.fixed.bg3d === false)) ? null : (BG_MODELS.includes(pick) ? pick : (BG_MODELS.find(m => key.includes(m)) || null));
             if (window.NIR8Anatomy) { bgWant ? window.NIR8Anatomy.show(bgWant) : window.NIR8Anatomy.hide(); return; }
             const saver = navigator.connection && navigator.connection.saveData;
             if (bgWant && !bgLoad && !saver) bgLoad = import('/assets/js/anatomy-bg.js').catch(() => { bgLoad = null; });
