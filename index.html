@@ -1666,7 +1666,7 @@
         // Page-source edits made in admin are only applied when they carry a valid ECDSA signature from the admin's
         // signing key. Paste the public key from admin -> Account -> Signing key here (between the quotes), then bump BUILD and redeploy.
         // Empty = remote source edits are disabled. A stolen admin login alone cannot change this file or forge a signature.
-        const SRC_PUBKEY = 'const SRC_PUBKEY = 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEeYgphkh2PJFdxOIXhyEc3TI38cpyPeja77AUmgvD7E00IlJ/rgPxZNhWd69gcLT1dza1zcgQyhOGoSKaU/wRBQ==';
+        const SRC_PUBKEY = 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEeYgphkh2PJFdxOIXhyEc3TI38cpyPeja77AUmgvD7E00IlJ/rgPxZNhWd69gcLT1dza1zcgQyhOGoSKaU/wRBQ==';
         const srcMsg = x => ['nir8-src-v1', x.build, x.p, x.q, x.mid].join('\n');
         async function verifySrc(x) {
             try {
