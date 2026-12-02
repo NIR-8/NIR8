@@ -1698,8 +1698,8 @@
       @media print { #bgCaption { display: none !important; } }
       #bgCaption { display: none !important; }
       /* Minimal beating popup: drug name + with / without drug effect. Background transparency is admin-controlled. */
-      #bgPop { --pa: .2; position: fixed; left: 4px; top: 42%; z-index: 8; width: 96px; box-sizing: border-box; padding: 3px 5px; border-radius: 8px;
-        pointer-events: none; text-align: center; font: 600 9px/1.2 Inter, system-ui, sans-serif; color: #e2e8f0;
+      #bgPop { --pa: .2; position: fixed; left: 4px; top: 42%; z-index: 8; width: 150px; max-height: 46vh; overflow-y: auto; box-sizing: border-box; padding: 4px 6px; border-radius: 8px;
+        pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; text-align: center; font: 600 9px/1.2 Inter, system-ui, sans-serif; color: #e2e8f0;
         background: rgba(8,15,29,var(--pa)); border: 1px solid rgba(148,163,184,calc(var(--pa) * 1.2));
         text-shadow: 0 1px 3px rgba(0,0,0,.9); }
       #bgPop[hidden] { display: none; }
@@ -1708,13 +1708,15 @@
       #bgPop .lobe { fill: none; stroke-width: 3.6; stroke-linecap: round; opacity: .3; transition: opacity .3s; }
       #bgPop .lobe.before { stroke: #fb7185; } #bgPop .lobe.after { stroke: #4ade80; } #bgPop .lobe.on { opacity: 1; }
       #bgPop .bp-dot { fill: #fff; }
-      #bgPop .bp-eff { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-weight: 500; font-size: 8.5px; color: #cbd5e1; }
+      #bgPop .bp-eff { display: block; overflow: visible; white-space: normal; overflow-wrap: anywhere; font-weight: 500; font-size: 9px; line-height: 1.3; color: #cbd5e1; }
+      #bgPop .bp-go { display: block; margin-top: 3px; font-weight: 800; font-size: 8.5px; color: #7dd3fc; }
+      html[data-bg="day"] #bgPop .bp-go { color: #0369a1; }
       #bgPop .bp-tag { display: none; }
       #bgPop.is-before .bp-tag { color: #fda4af; } #bgPop.is-after .bp-tag { color: #86efac; }
       html[data-bg="day"] #bgPop { color: #1e293b; background: rgba(255,255,255,var(--pa)); border-color: rgba(15,23,42,calc(var(--pa) * .8)); text-shadow: 0 1px 2px rgba(255,255,255,.9); }
       html[data-bg="day"] #bgPop .bp-name { color: #0f172a; } html[data-bg="day"] #bgPop .bp-eff { color: #334155; } html[data-bg="day"] #bgPop .bp-dot { fill: #0f172a; }
       html[data-bg="day"] #bgPop.is-before .bp-tag { color: #9f1239; } html[data-bg="day"] #bgPop.is-after .bp-tag { color: #14532d; }
-      @media (max-width: 700px) { #bgPop { width: 88px; top: auto; bottom: 64px; } }
+      @media (max-width: 700px) { #bgPop { width: 136px; max-height: 38vh; top: auto; bottom: 64px; } }
       @media print { #bgPop { display: none !important; } }
     `;
     document.head.appendChild(capStyle);
@@ -1738,10 +1740,13 @@
     document.body.appendChild(cap);
     const POP = Object.assign({ on: true, transparency: 80 }, window.__bgPopCfg || {});
     const pop = document.createElement('div');
-    pop.id = 'bgPop'; pop.hidden = true; pop.setAttribute('aria-hidden', 'true');
-    pop.innerHTML = '<div class="bp-name"></div><svg class="bp-loop" viewBox="0 0 120 52"><path class="lobe before" d="' + loopPath(0, Math.PI) + '"/><path class="lobe after" d="' + loopPath(Math.PI, 2 * Math.PI) + '"/><circle class="bp-dot" r="4.6" cx="60" cy="26"/></svg><div class="bp-tag"></div><div class="bp-eff"></div>';
+    pop.id = 'bgPop'; pop.hidden = true; pop.setAttribute('role', 'link'); pop.tabIndex = 0; pop.title = 'Open in the 3D Anatomy Explorer';
+    pop.innerHTML = '<div class="bp-name"></div><svg class="bp-loop" viewBox="0 0 120 52"><path class="lobe before" d="' + loopPath(0, Math.PI) + '"/><path class="lobe after" d="' + loopPath(Math.PI, 2 * Math.PI) + '"/><circle class="bp-dot" r="4.6" cx="60" cy="26"/></svg><div class="bp-tag"></div><div class="bp-eff"></div><span class="bp-go">Open 3D view ›</span>';
     document.body.appendChild(pop);
     const popQ = (sel) => pop.querySelector(sel);
+    const popGo = () => { const id = pop.dataset.medId; if (id) window.open('anatomy#' + encodeURIComponent(id), '_blank', 'noopener'); };
+    pop.addEventListener('click', popGo);
+    pop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); popGo(); } });
     function popStyle() { pop.style.setProperty('--pa', String(Math.max(0, Math.min(1, 1 - Number(POP.transparency) / 100)))); }
     popStyle();
     const capQ = (sel) => cap.querySelector(sel);
@@ -1781,7 +1786,7 @@
     function capLoop(u) { const p = loopPt(u * 2 * Math.PI); capDot.setAttribute('cx', p[0].toFixed(2)); capDot.setAttribute('cy', p[1].toFixed(2)); const d = popQ('.bp-dot'); d.setAttribute('cx', p[0].toFixed(2)); d.setAttribute('cy', p[1].toFixed(2)); }
     function updateCaption(med) {
       const f = FACTS[med.id] || { use: '', watch: '' };
-      capSet('.bc-name', med.name); capSet('.bc-class', med.drugClass);
+      capSet('.bc-name', med.name); capSet('.bc-class', med.drugClass); pop.dataset.medId = med.id; pop.setAttribute('aria-label', med.name + ': ' + med.eli5 + ' Open in 3D Anatomy Explorer');
       { const n = popQ('.bp-name'); if (n.textContent !== med.name) n.textContent = med.name;
         pop.classList.toggle('is-before', !isAfterDose); pop.classList.toggle('is-after', isAfterDose);
         const tg = isAfterDose ? 'WITH DRUG' : 'NO DRUG', ef = med.eli5;
