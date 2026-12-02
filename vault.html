@@ -761,24 +761,32 @@ select.sel option{background:#0e0e1c}
 import { initializeApp }   from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getFirestore, doc, getDoc, setDoc, deleteDoc, onSnapshot, runTransaction }
   from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { getAuth, setPersistence, browserSessionPersistence, createUserWithEmailAndPassword,
+         signInWithEmailAndPassword, signOut, updatePassword, deleteUser,
+         reauthenticateWithCredential, EmailAuthProvider }
+  from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 
 // ── FIREBASE CONFIG ──────────────────────────────────────
-const db = getFirestore(initializeApp({
+const app = initializeApp({
   apiKey:           "AIzaSyAF1nxXeZhz7LvWpQFTnFYNifuZII_R-mE",
   authDomain:       "onekey-5067d.firebaseapp.com",
   projectId:        "onekey-5067d",
   storageBucket:    "onekey-5067d.firebasestorage.app",
   messagingSenderId:"1098836590874",
   appId:            "1:1098836590874:web:9c62490ce2670a4418aca3"
-}));
+});
+const db   = getFirestore(app);
+const auth = getAuth(app);
+setPersistence(auth, browserSessionPersistence).catch(()=>{});
 
 // ── CRYPTO — AES-256-GCM + PBKDF2 ───────────────────────
 const ENC=new TextEncoder(), DEC=new TextDecoder();
 
-async function deriveKey(pw,salt){
+const KDF_OLD=310000, KDF_NEW=600000;
+async function deriveKey(pw,salt,iter=KDF_OLD){
   const raw=await crypto.subtle.importKey('raw',ENC.encode(pw),{name:'PBKDF2'},false,['deriveKey']);
   return crypto.subtle.deriveKey(
-    {name:'PBKDF2',salt,iterations:310000,hash:'SHA-256'},
+    {name:'PBKDF2',salt,iterations:iter,hash:'SHA-256'},
     raw,{name:'AES-GCM',length:256},false,['encrypt','decrypt']
   );
 }
@@ -792,6 +800,15 @@ async function dec(b64,key){
   const buf=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));
   const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},key,buf.slice(12));
   return DEC.decode(pt);
+}
+// Separate derivation used ONLY to sign in to Firebase Auth. Different salt/purpose from the
+// encryption key, so Firebase never sees the master password or anything that decrypts the vault.
+const AUTH_SUFFIX='@vault.nir8.invalid';
+const emailFor=u=>u+AUTH_SUFFIX;
+async function deriveAuthPw(pw,u){
+  const raw=await crypto.subtle.importKey('raw',ENC.encode(pw),{name:'PBKDF2'},false,['deriveBits']);
+  const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:ENC.encode('nir8-vault-auth:'+u),iterations:KDF_OLD,hash:'SHA-256'},raw,256);
+  return btoa(String.fromCharCode(...new Uint8Array(bits)));
 }
 const toB64  = a => btoa(String.fromCharCode(...a));
 const fromB64= s => Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -855,7 +872,7 @@ window.closeEMenus=()=>{
   if(activeEBtn){ activeEBtn.classList.remove('open'); activeEBtn=null; }
 };
 let activeEBtn=null;
-window.openRowMenu=(ev,id,hasUrl,name)=>{
+window.openRowMenu=(ev,id,hasUrl)=>{
   ev.stopPropagation();
   const menu=$('rowMenu');
   const btn=ev.currentTarget;
@@ -867,7 +884,7 @@ window.openRowMenu=(ev,id,hasUrl,name)=>{
     <button onclick="copyPw('${id}');closeEMenus()">📋 Copy password</button>
     ${hasUrl?`<button onclick="openUrl('${id}');closeEMenus()">🔗 Open site</button>`:''}
     <button onclick="editEntry('${id}');closeEMenus()">✏️ Edit</button>
-    <button class="danger" onclick="askDel('${id}','${name}');closeEMenus()">🗑 Delete</button>`;
+    <button class="danger" onclick="askDel('${id}');closeEMenus()">🗑 Delete</button>`;
   menu.dataset.forId=id;
   menu.classList.add('on');
   btn.classList.add('open');
@@ -896,7 +913,7 @@ function sync(state){
 }
 
 // ── AUTO-LOCK ────────────────────────────────────────────
-const LOCK_S=72; let lockLeft=LOCK_S, lockIv=null;
+const LOCK_S=300; let lockLeft=LOCK_S, lockIv=null;
 function resetIdle(){ lockLeft=LOCK_S; }
 function startLock(){
   stopLock(); lockLeft=LOCK_S;
@@ -970,13 +987,16 @@ window.register=async()=>{
   const p=$('rPass').value, c=$('rConf').value;
   if(!u)return toast('Choose a username');
   if(!/^[a-z0-9_]{3,24}$/.test(u))return toast('Username: 3–24 chars, a–z / 0–9 / _');
-  if(p.length<8)return toast('Password must be 8+ characters');
+  if(p.length<12)return toast('Password must be 12+ characters');
   if(p!==c)return toast('Passwords do not match');
   busy('regBtn',true,'Creating…');
   try{
     const salt=crypto.getRandomValues(new Uint8Array(16));
-    const key=await deriveKey(p,salt);
+    const key=await deriveKey(p,salt,KDF_NEW);
     const token=await enc('VAULT_OK',key);
+    const authPw=await deriveAuthPw(p,u);
+    try{ await createUserWithEmailAndPassword(auth,emailFor(u),authPw); }
+    catch(ae){ if(ae.code==='auth/email-already-in-use')throw new Error('Username already taken'); throw ae; }
     // Build seeded entries: name is encrypted, username is pre-filled with the account
     // username (same login is used across all these systems), pass/notes left blank.
     const seedEntries=await Promise.all(DEFAULT_SEED_ENTRIES.map(async name=>{
@@ -997,11 +1017,14 @@ window.register=async()=>{
     await withTimeout(runTransaction(db,async tx=>{
       const snap=await tx.get(vDoc);
       if(snap.exists())throw new Error('Username already taken');
-      tx.set(vDoc,{salt:toB64(salt),verifyToken:token,entries:seedEntries,updatedAt:Date.now()});
+      tx.set(vDoc,{salt:toB64(salt),iter:KDF_NEW,verifyToken:token,entries:seedEntries,authBound:true,updatedAt:Date.now()});
     }),15000,'register');
+    await signOut(auth);
     toast('Vault created! Log in now.');
     $('lUser').value=u; go('loginScreen');
   }catch(e){
+    // roll back a half-created auth user so the name is not left squatted
+    try{ if(auth.currentUser&&auth.currentUser.email===emailFor(u)) await deleteUser(auth.currentUser); }catch{}
     if(e.message.includes('already taken'))toast('Username already taken');
     else toast(friendlyErr(e));
   }
@@ -1009,21 +1032,43 @@ window.register=async()=>{
 };
 
 // ── LOGIN ─────────────────────────────────────────────────
+// Vaults created before sign-in existed: if the old open rules still allow reading the document and the
+// master password decrypts it, create the matching sign-in account once. No-op under the strict rules.
+async function migrateLegacy(u,p,authPw){
+  let data=null;
+  try{ data=await fsGet(u); }catch{ return false; }
+  if(!data||!data.salt||!data.verifyToken)return false;
+  try{ const k=await deriveKey(p,fromB64(data.salt),data.iter||KDF_OLD); if(await dec(data.verifyToken,k)!=='VAULT_OK')return false; }
+  catch{ return false; }
+  try{ await createUserWithEmailAndPassword(auth,emailFor(u),authPw); return true; }catch{ return false; }
+}
 window.login=async()=>{
   const u=$('lUser').value.trim().toLowerCase();
   const p=$('lPass').value;
   if(!u||!p)return toast('Fill in all fields');
+  if(!/^[a-z0-9_]{3,24}$/.test(u))return toast('Wrong username or password');
   busy('loginBtn',true,'Unlocking…');
   try{
+    const authPw=await deriveAuthPw(p,u);
+    try{ await signInWithEmailAndPassword(auth,emailFor(u),authPw); }
+    catch(ae){
+      const bad=['auth/invalid-credential','auth/user-not-found','auth/wrong-password','auth/invalid-login-credentials'];
+      if(ae.code==='auth/too-many-requests')return toast('Too many attempts — wait a few minutes and try again');
+      if(!bad.includes(ae.code))return toast(friendlyErr(ae));
+      if(!(await migrateLegacy(u,p,authPw)))return toast('Wrong username or password');
+    }
     let data;
     try{ data=await fsGet(u); }
-    catch(netErr){ return toast(friendlyErr(netErr)); }
-    if(!data)return toast('No vault found for this username');
+    catch(netErr){ await signOut(auth); return toast(friendlyErr(netErr)); }
+    if(!data){ await signOut(auth); return toast('No vault found for this username'); }
     let key;
     try{
-      key=await deriveKey(p,fromB64(data.salt));
+      key=await deriveKey(p,fromB64(data.salt),data.iter||KDF_OLD);
       if(await dec(data.verifyToken,key)!=='VAULT_OK')throw 0;
-    }catch{ return toast('Wrong password'); }
+    }catch{ await signOut(auth); return toast('Wrong username or password'); }
+    // First successful login of a pre-sign-in vault: mark it as owner-only. The Firestore rules stop allowing
+    // public reads of this vault from this moment on (no manual rules change needed).
+    if(!data.authBound){ try{ await fsSet(u,{...data,authBound:true,updatedAt:Date.now()}); }catch(be){ console.error('could not mark vault',be); } }
     U=u; KEY=key;
     $('utag').textContent=u;
     $('authWrap').style.display='none';
@@ -1044,6 +1089,7 @@ window.login=async()=>{
 // ── LOGOUT ────────────────────────────────────────────────
 window.logout=()=>{
   if(unsub){unsub();unsub=null;} stopLock();
+  signOut(auth).catch(()=>{});
   U=null;KEY=null;cached=[];
   $('lPass').value='';
   $('vault').classList.remove('on');
@@ -1067,6 +1113,7 @@ window.render=async()=>{
 
   // Decrypt name+user for all entries in parallel
   let items=(await Promise.all(cached.map(async e=>{
+    if(!/^[A-Za-z0-9-]{1,64}$/.test(String(e.id)))return null;
     try{ return{...e,_n:await dec(e.name,KEY),_u:await dec(e.user,KEY)}; }
     catch{ return null; }
   }))).filter(Boolean);
@@ -1150,7 +1197,7 @@ window.render=async()=>{
       </div>
       <div class="eacts">
         <button class="ib star${e.favorite?' on':''}" title="${e.favorite?'Remove from favorites':'Add to favorites'}" onclick="toggleFav('${e.id}')">${e.favorite?'★':'☆'}</button>
-        <button class="ib edots" title="More actions" onclick="openRowMenu(event,'${e.id}',${e.url?'true':'false'},'${esc(e._n)}')">•••</button>
+        <button class="ib edots" title="More actions" onclick="openRowMenu(event,'${e.id}',${e.url?'true':'false'})">•••</button>
       </div>
       <div class="epeek" id="peek-${e.id}"></div>`;
     frag.appendChild(row);
@@ -1247,7 +1294,11 @@ window.saveEntry=async()=>{
 };
 
 // ── DELETE ENTRY ──────────────────────────────────────────
-window.askDel=(id,name)=>{ delId=id; $('delName').textContent=`"${name}"`; $('confirmModal').style.display='flex'; };
+window.askDel=async id=>{
+  const e=cached.find(x=>x.id===id); if(!e)return;
+  let name=''; try{ name=await dec(e.name,KEY); }catch{}
+  delId=id; $('delName').textContent=`"${name}"`; $('confirmModal').style.display='flex';
+};
 window.closeConfirm=()=>{ $('confirmModal').style.display='none'; delId=null; };
 window.confirmDel=async()=>{
   if(!delId)return;
@@ -1284,8 +1335,12 @@ window.peekPw=async id=>{
 
 window.openUrl=async id=>{
   const e=cached.find(x=>x.id===id); if(!e||!e.url)return;
-  try{ window.open(await dec(e.url,KEY),'_blank','noopener,noreferrer'); }
-  catch{ toast('Could not open URL'); }
+  try{
+    const url=await dec(e.url,KEY);
+    let ok=false; try{ const pr=new URL(url).protocol; ok=(pr==='https:'||pr==='http:'); }catch{}
+    if(!ok)return toast('Only http/https links can be opened');
+    window.open(url,'_blank','noopener,noreferrer');
+  }catch{ toast('Could not open URL'); }
 };
 
 window.toggleFav=async id=>{
@@ -1340,6 +1395,7 @@ window.exportVault=async()=>{
 let pendingImportRaw=[];   // raw encrypted entries from backup
 let pendingImportKey=null; // key to decrypt them (may differ from current KEY)
 let pendingImportSalt='';  // salt from backup (to detect same vs different vault)
+let pendingImportIter=KDF_OLD;
 
 window.importVault=async(input)=>{
   const file=input.files[0]; if(!file)return;
@@ -1354,6 +1410,8 @@ window.importVault=async(input)=>{
 
     pendingImportRaw=importData.entries||[];
     pendingImportSalt=importData.salt;
+    pendingImportIter=Number(importData.iter)||KDF_OLD;
+    if(pendingImportIter<KDF_OLD||pendingImportIter>2000000)return toast('Invalid backup file — bad key settings');
     pendingImportKey=sameSalt?KEY:null; // null = needs password from user
 
     if(sameSalt){
@@ -1420,7 +1478,7 @@ window.confirmImport=async()=>{
     if(!pw)return toast('Enter the backup password');
     busy('importBtn',true,'Verifying…');
     try{
-      const importKey=await deriveKey(pw,fromB64(pendingImportSalt));
+      const importKey=await deriveKey(pw,fromB64(pendingImportSalt),pendingImportIter);
       // Verify against backup's verifyToken by attempting to decrypt one entry
       // (we don't store the verifyToken in pendingImportRaw, so try first entry)
       if(pendingImportRaw.length===0)return toast('Backup has no entries');
@@ -1480,17 +1538,19 @@ window.closeCvp=()=>{ $('cvpModal').style.display='none'; };
 window.changePw=async()=>{
   const cur=$('cvp-cur').value, nw=$('cvp-new').value, conf=$('cvp-conf').value;
   if(!cur||!nw||!conf)return toast('All fields are required');
-  if(nw.length<8)return toast('New password must be 8+ characters');
+  if(nw.length<12)return toast('New password must be 12+ characters');
   if(nw!==conf)return toast('New passwords do not match');
   if(cur===nw)return toast('New password must differ from current');
   busy('cvpBtn',true,'Re-encrypting…'); sync('syncing');
   try{
     const fresh=await fsGet(U);
-    const oldKey=await deriveKey(cur,fromB64(fresh.salt));
+    const oldKey=await deriveKey(cur,fromB64(fresh.salt),fresh.iter||KDF_OLD);
     try{ if(await dec(fresh.verifyToken,oldKey)!=='VAULT_OK')throw 0; }
     catch{ return toast('Current password is incorrect'); }
+    // fresh sign-in proof is required by Firebase before the sign-in secret can change
+    await reauthenticateWithCredential(auth.currentUser,EmailAuthProvider.credential(emailFor(U),await deriveAuthPw(cur,U)));
     const newSalt=crypto.getRandomValues(new Uint8Array(16));
-    const newKey=await deriveKey(nw,newSalt);
+    const newKey=await deriveKey(nw,newSalt,KDF_NEW);
     const newToken=await enc('VAULT_OK',newKey);
     const entries=await Promise.all((fresh.entries||[]).map(async e=>{
       try{
@@ -1504,7 +1564,9 @@ window.changePw=async()=>{
           url:url?await enc(url,newKey):'',notes:notes?await enc(notes,newKey):'',pwHistory:hist};
       }catch{return e;}
     }));
-    await fsSet(U,{salt:toB64(newSalt),verifyToken:newToken,entries,updatedAt:Date.now()});
+    await fsSet(U,{salt:toB64(newSalt),iter:KDF_NEW,verifyToken:newToken,entries,authBound:true,updatedAt:Date.now()});
+    try{ await updatePassword(auth.currentUser,await deriveAuthPw(nw,U)); }
+    catch(pe){ await fsSet(U,fresh); throw new Error('Could not update sign-in; nothing was changed. '+(pe.message||'')); }
     KEY=newKey; closeCvp(); sync('synced');
     toast('Vault password updated 🔐');
   }catch(e){ sync('error'); toast('Error: '+e.message); }
@@ -1522,11 +1584,13 @@ window.delAcct=async()=>{
   busy('daBtn',true,'Deleting…');
   try{
     const fresh=await fsGet(U);
-    const k=await deriveKey(pw,fromB64(fresh.salt));
+    const k=await deriveKey(pw,fromB64(fresh.salt),fresh.iter||KDF_OLD);
     try{ if(await dec(fresh.verifyToken,k)!=='VAULT_OK')throw 0; }
     catch{ return toast('Password is incorrect — deletion cancelled'); }
+    await reauthenticateWithCredential(auth.currentUser,EmailAuthProvider.credential(emailFor(U),await deriveAuthPw(pw,U)));
     if(unsub){unsub();unsub=null;} stopLock();
     await deleteDoc(doc(db,'vaults',U));
+    try{ await deleteUser(auth.currentUser); }catch{ try{ await signOut(auth); }catch{} }
     U=null;KEY=null;cached=[];
     closeDelAcct();
     $('lPass').value='';$('lUser').value='';

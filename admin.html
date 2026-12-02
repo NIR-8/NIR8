@@ -423,7 +423,7 @@ table.btable { border-collapse:collapse; width:100%; min-width:760px; }
     if (raw.layout && typeof raw.layout === 'object') out.layout = sanitizeLayout(raw.layout);
     out.styles = sanitizeStyles(raw.styles);
     out.src = null;
-    if (raw.src && typeof raw.src === 'object' && typeof raw.src.mid === 'string' && raw.src.mid.length < 600000) { const k = (x) => Math.max(0, Math.min(2e6, parseInt(x) || 0)); out.src = { build: String(raw.src.build || '').slice(0, 40), p: k(raw.src.p), q: k(raw.src.q), mid: raw.src.mid }; }
+    if (raw.src && typeof raw.src === 'object' && typeof raw.src.mid === 'string' && raw.src.mid.length < 600000) { const k = (x) => Math.max(0, Math.min(2e6, parseInt(x) || 0)); out.src = { build: String(raw.src.build || '').slice(0, 40), p: k(raw.src.p), q: k(raw.src.q), mid: raw.src.mid, sig: String(raw.src.sig || '').replace(/[^A-Za-z0-9+\/=]/g, '').slice(0, 200) }; }
     out.hide = Array.isArray(raw.hide) ? raw.hide.filter((k, i, ar) => ELEMENT_KEYS.includes(k) && ar.indexOf(k) === i) : [];
     if (raw.fixed && typeof raw.fixed === 'object') {
       out.fixed.footer = raw.fixed.footer !== false; out.fixed.tag = raw.fixed.tag !== false; out.fixed.bg3d = raw.fixed.bg3d !== false;
@@ -988,7 +988,9 @@ table.btable { border-collapse:collapse; width:100%; min-width:760px; }
     ta.addEventListener('input', () => { clearTimeout(liveTimer); liveTimer = setTimeout(live, 500); });
     const apply = () => {
       if (O === null) return;
-      S.cfg.src = makeSrc();
+      const nu = makeSrc(), old = S.cfg.src;
+      if (nu && old && old.sig && old.build === nu.build && old.p === nu.p && old.q === nu.q && old.mid === nu.mid) nu.sig = old.sig;
+      S.cfg.src = nu;
       commit(false); live(); toast(S.cfg.src ? 'Source edit added to the draft — Publish to make it live.' : 'Back to the original source.');
     };
 
@@ -1084,7 +1086,7 @@ table.btable { border-collapse:collapse; width:100%; min-width:760px; }
       Object.keys(btns).forEach((k) => btns[k].classList.toggle('primary', k === m));
       fr.style.display = m === 'html' ? 'none' : 'block'; split.style.display = m === 'html' ? 'grid' : 'none';
       note.textContent = HELP[m]; if (m !== 'html' && picking) setPick(false);
-      try { fr.contentWindow.postMessage({ nir8mode: m === 'visual' ? 'visual' : 'off' }, '*'); } catch {}
+      try { fr.contentWindow.postMessage({ nir8mode: m === 'visual' ? 'visual' : 'off' }, location.origin); } catch {}
       if (m === 'html') loadSrc();
     };
     [['off', 'Off'], ['visual', 'Visual editor'], ['html', 'HTML editor']].forEach(([k, label]) => { btns[k] = h('button', { class: 'btn', type: 'button', onclick: () => setMode(k) }, label); });
@@ -1340,7 +1342,73 @@ table.btable { border-collapse:collapse; width:100%; min-width:760px; }
         } }, 'Change password'),
         h('button', { class: 'btn ghost', type: 'button', onclick: () => NIR8Backend.signOut() }, 'Sign out')),
       h('p', { class: 'muted small mt' }, 'You are signed out automatically after 15 minutes without activity.')));
+    renderSigning(root);
   }
+
+  /* ───────── signing key for page-source edits (protects index.html even if the admin login is stolen) ───────── */
+  const b64 = (u8) => btoa(String.fromCharCode(...u8));
+  const ub64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  async function wrapKeyFrom(pass, salt) {
+    const raw = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 600000, hash: 'SHA-256' }, raw, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  }
+  async function createSigningKey(pass) {
+    const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+    const pkcs8 = new Uint8Array(await crypto.subtle.exportKey('pkcs8', kp.privateKey));
+    const spki = new Uint8Array(await crypto.subtle.exportKey('spki', kp.publicKey));
+    const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await wrapKeyFrom(pass, salt), pkcs8));
+    const d = { v: 1, salt: b64(salt), iv: b64(iv), wrapped: b64(ct), pub: b64(spki) };
+    await NIR8Backend.setSigning(d); return d;
+  }
+  async function signSrc(src, pass) {
+    const d = await NIR8Backend.getSigning();
+    if (!d) throw new Error('no signing key yet. Create one in the Account tab first.');
+    let pkcs8;
+    try { pkcs8 = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: ub64(d.iv) }, await wrapKeyFrom(pass, ub64(d.salt)), ub64(d.wrapped)); }
+    catch { throw new Error('wrong signing passphrase.'); }
+    const key = await crypto.subtle.importKey('pkcs8', pkcs8, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+    const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, new TextEncoder().encode(['nir8-src-v1', src.build, src.p, src.q, src.mid].join('\n')));
+    return b64(new Uint8Array(sig));
+  }
+  function askPassphrase(title) {
+    return new Promise((resolve) => {
+      const m = $('problems'); m.textContent = '';
+      const inp = h('input', { type: 'password', autocomplete: 'off', 'aria-label': 'Signing passphrase' });
+      const done = (v) => { m.hidden = true; m.textContent = ''; resolve(v); };
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') done(inp.value || null); });
+      m.append(h('div', { class: 'modal-card' }, h('b', {}, title),
+        h('p', { class: 'muted small' }, 'Enter your signing passphrase (not your sign-in password).'), inp,
+        h('div', { class: 'row gap mt' },
+          h('button', { class: 'btn primary', type: 'button', onclick: () => done(inp.value || null) }, 'Sign & publish'),
+          h('button', { class: 'btn ghost', type: 'button', onclick: () => done(null) }, 'Cancel'))));
+      m.hidden = false; inp.focus();
+    });
+  }
+  function renderSigning(root) {
+    const msg = h('div', { class: 'msg', role: 'status' });
+    const out = h('textarea', { readonly: '', rows: '3', spellcheck: 'false', 'aria-label': 'Line to paste into index.html' });
+    const p1 = h('input', { type: 'password', autocomplete: 'new-password', 'aria-label': 'Signing passphrase' });
+    const p2 = h('input', { type: 'password', autocomplete: 'new-password', 'aria-label': 'Repeat signing passphrase' });
+    const show = (d) => { out.value = "const SRC_PUBKEY = '" + d.pub + "';"; };
+    NIR8Backend.getSigning().then((d) => { if (d) { show(d); msg.className = 'msg ok'; msg.textContent = 'A signing key exists. Make sure the line below is in index.html.'; } }).catch(() => {});
+    root.append(h('div', { class: 'card' },
+      h('div', { class: 'cardhead' }, h('b', {}, 'Signing key for page-source edits')),
+      h('p', { class: 'muted small' }, 'Edits to the page source (HTML editor) only go live if signed with this key. The passphrase is separate from your sign-in password and is asked each time you publish a source edit, so a stolen admin login cannot change the site code. Use 14+ characters and keep it safe: it cannot be recovered.'),
+      h('label', { class: 'field' }, h('span', {}, 'Signing passphrase (14+ characters)'), p1),
+      h('label', { class: 'field' }, h('span', {}, 'Repeat signing passphrase'), p2),
+      msg,
+      h('div', { class: 'row gap mt' }, h('button', { class: 'btn primary', type: 'button', onclick: async () => {
+        msg.className = 'msg bad';
+        if (p1.value.length < 14) { msg.textContent = 'Use at least 14 characters.'; return; }
+        if (p1.value !== p2.value) { msg.textContent = 'The passphrases do not match.'; return; }
+        if (out.value && !confirm('A key already exists. Replacing it makes previous source edits stop applying until you update index.html. Replace it?')) return;
+        try { const d = await createSigningKey(p1.value); show(d); p1.value = ''; p2.value = ''; msg.className = 'msg ok'; msg.textContent = 'Key created. Copy the line below into index.html (replace the existing SRC_PUBKEY line), bump BUILD, and deploy.'; }
+        catch (e) { msg.textContent = (e && e.message) || 'Could not create the key.'; }
+      } }, 'Create / replace signing key')),
+      h('label', { class: 'field' }, h('span', {}, 'Line to paste into index.html'), out)));
+  }
+
   function passwordProblem(p) {
     if (p === DEFAULT_PW) return 'Choose a password different from the default.';
     if (p.length < 10) return 'Use at least 10 characters.';
@@ -1355,7 +1423,13 @@ table.btable { border-collapse:collapse; width:100%; min-width:760px; }
     if (S.defaultPw && !confirm('You are still using the default password. Publishing is allowed, but please change the password soon (Account tab). Publish now?')) return;
     S.busy = true; status();
     try {
-      const clean = C.sanitizeConfig(S.cfg); const text = JSON.stringify(clean);
+      const clean = C.sanitizeConfig(S.cfg);
+      if (clean.src && !clean.src.sig) {
+        const pass = await askPassphrase('Sign the page-source edit');
+        if (!pass) throw new Error('page-source edits must be signed, so nothing was published.');
+        clean.src.sig = await signSrc(clean.src, pass);
+      }
+      const text = JSON.stringify(clean);
       await NIR8Backend.saveConfig(text, (prevText) => {
         let prev = null; try { prev = prevText ? JSON.parse(prevText) : null; } catch {}
         return C.diffConfig(C.sanitizeConfig(prev), clean);
@@ -1405,7 +1479,7 @@ table.btable { border-collapse:collapse; width:100%; min-width:760px; }
     $('undoBtn').addEventListener('click', undo); $('redoBtn').addEventListener('click', redo);
     window.addEventListener('message', (e) => {
       const fr = document.querySelector('iframe[title="Visual editor"]');
-      if (!fr || e.source !== fr.contentWindow || !e.data || !e.data.nir8styles) return;
+      if (!fr || e.origin !== location.origin || e.source !== fr.contentWindow || !e.data || !e.data.nir8styles) return;
       S.cfg.styles = C.sanitizeStyles(e.data.nir8styles); commit(false);
     });
     $('publishBtn').addEventListener('click', publish); $('previewBtn').addEventListener('click', preview);
@@ -1520,6 +1594,8 @@ window.NIR8Backend = {
       return typeof h.items === 'string' ? JSON.parse(h.items) : h.items;
     } catch { return []; }
   },
+  async getSigning() { return await fsGet('signing'); },
+  async setSigning(d) { if (!signedIn) throw new Error('Please sign in again.'); try { await fsSet('signing', d); } catch (e) { throw new Error(friendly(e)); } },
   async changePassword(cur, next) {
     const u = auth && auth.currentUser; if (!u) throw new Error('Please sign in again.');
     try { await authMod.reauthenticateWithCredential(u, authMod.EmailAuthProvider.credential(u.email, cur)); }
