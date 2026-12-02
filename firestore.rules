@@ -1,16 +1,43 @@
-// MERGE these into your existing rules (the vault uses the 'vaults' collection: keep its rules).
-// Replace the email with the admin account you create in Firebase Authentication.
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // everyone can read the live config; only the admin can change it
+
+    function signedIn() { return request.auth != null; }
+    // Admin: the Email/Password account you created in Firebase Authentication.
+    function isAdmin() { return signedIn() && request.auth.token.email == 'tvk.manojkumar15@gmail.com'; }
+    // Vault owner: sign-in account "<username>@vault.nir8.invalid" may only touch vaults/<username>
+    function ownsVault(u) { return signedIn() && request.auth.token.email == u + '@vault.nir8.invalid'; }
+
+    // everyone can read the live calculator config; only the admin can change it
     match /config/app {
       allow read: if true;
-      allow write: if request.auth != null && request.auth.token.email == 'tvk.manojkumar@gmail.com';
+      allow write: if isAdmin();
     }
-    // history + any other config docs (old password doc included): admin only
+    // history, signing key and any other config docs: admin only
     match /config/{other} {
-      allow read, write: if request.auth != null && request.auth.token.email == 'tvk.manojkumar@gmail.com';
+      allow read, write: if isAdmin();
+    }
+
+    // Vaults (client-side encrypted).
+    // A vault that has not been opened since this update (no 'authBound' field) stays readable so its owner can
+    // log in once and be migrated. The moment the owner logs in, the app writes authBound=true and from then on
+    // ONLY that owner can read, change or delete it. No manual rules change is needed after migration.
+    match /vaults/{u} {
+      allow read: if ownsVault(u)
+                  || (resource != null && !('authBound' in resource.data));
+      allow delete: if ownsVault(u);
+      allow create, update: if ownsVault(u)
+        && request.resource.data.authBound == true
+        && request.resource.data.keys().hasAll(['salt', 'verifyToken', 'entries'])
+        && request.resource.data.salt is string
+        && request.resource.data.verifyToken is string
+        && request.resource.data.entries is list
+        && request.resource.data.entries.size() <= 500;
+    }
+
+    // everything else is closed
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }

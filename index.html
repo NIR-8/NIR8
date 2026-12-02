@@ -1337,7 +1337,7 @@
                 if (raw.layout && typeof raw.layout === 'object') out.layout = sanitizeLayout(raw.layout);
                 out.styles = sanitizeStyles(raw.styles);
                 out.src = null;
-                if (raw.src && typeof raw.src === 'object' && typeof raw.src.mid === 'string' && raw.src.mid.length < 600000) { const k = (x) => Math.max(0, Math.min(2e6, parseInt(x) || 0)); out.src = { build: String(raw.src.build || '').slice(0, 40), p: k(raw.src.p), q: k(raw.src.q), mid: raw.src.mid }; }
+                if (raw.src && typeof raw.src === 'object' && typeof raw.src.mid === 'string' && raw.src.mid.length < 600000) { const k = (x) => Math.max(0, Math.min(2e6, parseInt(x) || 0)); out.src = { build: String(raw.src.build || '').slice(0, 40), p: k(raw.src.p), q: k(raw.src.q), mid: raw.src.mid, sig: String(raw.src.sig || '').replace(/[^A-Za-z0-9+\/=]/g, '').slice(0, 200) }; }
                 out.hide = Array.isArray(raw.hide) ? raw.hide.filter((k, i, ar) => HIDE_KEYS.includes(k) && ar.indexOf(k) === i) : [];
                 if (raw.fixed && typeof raw.fixed === 'object') {
                     out.fixed.footer = raw.fixed.footer !== false;
@@ -1662,7 +1662,20 @@
             }
             return 'body>' + p.join('>');
         }
-        const BUILD = '2026-12-01a';   // bump whenever this file changes: admin "HTML editor" overrides only apply to the build they were made on
+        const BUILD = '2026-12-02a';
+        // Page-source edits made in admin are only applied when they carry a valid ECDSA signature from the admin's
+        // signing key. Paste the public key from admin -> Account -> Signing key here (between the quotes), then bump BUILD and redeploy.
+        // Empty = remote source edits are disabled. A stolen admin login alone cannot change this file or forge a signature.
+        const SRC_PUBKEY = '';
+        const srcMsg = x => ['nir8-src-v1', x.build, x.p, x.q, x.mid].join('\n');
+        async function verifySrc(x) {
+            try {
+                if (!SRC_PUBKEY || !x.sig || !(window.crypto && crypto.subtle)) return false;
+                const u8 = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
+                const key = await crypto.subtle.importKey('spki', u8(SRC_PUBKEY), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+                return await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, u8(x.sig), new TextEncoder().encode(srcMsg(x)));
+            } catch { return false; }
+        }   // bump whenever this file changes: admin "HTML editor" overrides only apply to the build they were made on
         function initEditor() {
             const st = window.__ST = window.__ST || {};
             let on = false, el = null, key = '', drag = null, hov = null;
@@ -1676,7 +1689,7 @@
             document.head.append(css); document.body.append(pen, bar, H);
             const hex = c => { const m = c.match(/\d+/g); return (!m || (m.length > 3 && m[3] === '0')) ? '#ffffff' : '#' + m.slice(0, 3).map(n => (+n).toString(16).padStart(2, '0')).join(''); };
             const sOf = () => st[key] || (st[key] = {});
-            const save = () => { if (parent !== window) parent.postMessage({ nir8styles: st }, '*'); };
+            const save = () => { if (parent !== window) parent.postMessage({ nir8styles: st }, location.origin); };
             const skip = t => !t || !t.closest || t === document.documentElement || t === document.body || !!t.closest('#edBar,#edPen,#edH');
             const place = () => { if (!el) { H.style.display = 'none'; return; } const r = el.getBoundingClientRect(); H.style.display = 'block'; H.style.left = (r.right - 8) + 'px'; H.style.top = (r.bottom - 8) + 'px'; };
             const upd = () => { applyOne(key, st[key], true); place(); };
@@ -1739,7 +1752,7 @@
                 place(); save();
             };
             // Admin switches the editor on/off; it starts OFF so the page is not touched.
-            window.addEventListener('message', e => { const m = e.data && e.data.nir8mode; if (!m) return; on = m === 'visual'; if (!on) { if (el) end(); showPen(null); } });
+            window.addEventListener('message', e => { if (e.origin !== location.origin || e.source !== parent) return; const m = e.data && e.data.nir8mode; if (!m) return; on = m === 'visual'; if (!on) { if (el) end(); showPen(null); } });
         }
 
         function applyConfig(cfg) {
@@ -1871,7 +1884,7 @@
         function renderAst(n, ql) {
             switch (n.t) {
                 case 'num': return n.raw;
-                case 'var': return (n.name === 'Q' && ql) ? ql : (n.name === 'W' ? moistName() : (VAR_LABELS[n.name] || n.name));
+                case 'var': return esc((n.name === 'Q' && ql) ? ql : (n.name === 'W' ? moistName() : (VAR_LABELS[n.name] || n.name)));
                 case 'neg': return '−' + renderAst(n.e, ql);
                 case 'grp': return '(' + renderAst(n.e, ql) + ')';
                 default: return renderAst(n.l, ql) + OPSYM[n.op] + renderAst(n.r, ql);
@@ -2674,11 +2687,15 @@
             if (cfgPending) setTimeout(endPending, 6000);   // safety: if the network is down, fall back to the built-in list
             applyConfig(cfgNow);
             if (/[?&]edit=1(&|$)/.test(location.search)) initEditor();
-            // Admin → HTML editor: a source patch made on this exact build replaces the page (once; the meta tag stops a loop)
+            // Admin -> HTML editor: a SIGNED source patch made on this exact build replaces the page (once; the meta tag stops a loop).
+            // The unsigned draft is only honoured in admin's own preview.
             else if (cfgNow.src && cfgNow.src.build === BUILD && !/[?&]safe=1(&|$)/.test(location.search) && !document.querySelector('meta[name="nir8-src"]')) {
-                fetch(location.pathname, { cache: 'no-store' }).then(r => r.text()).then(O => {
-                    const p = cfgNow.src, html = (O.slice(0, p.p) + p.mid + O.slice(O.length - p.q)).replace(/<head[^>]*>/i, m => m + '<meta name="nir8-src" content="1">');
-                    document.open(); document.write(html); document.close();
+                (isPreview ? Promise.resolve(true) : verifySrc(cfgNow.src)).then(ok => {
+                    if (!ok) return;
+                    return fetch(location.pathname, { cache: 'no-store' }).then(r => r.text()).then(O => {
+                        const p = cfgNow.src, html = (O.slice(0, p.p) + p.mid + O.slice(O.length - p.q)).replace(/<head[^>]*>/i, m => m + '<meta name="nir8-src" content="1">');
+                        document.open(); document.write(html); document.close();
+                    });
                 }).catch(() => {});
             }
             if (isPreview) {
