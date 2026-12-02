@@ -2548,7 +2548,7 @@
       if (!PARTS) return;
       const keep = new Set(ISO.on ? (SHOW[MEDICATIONS[activeMedIndex].simType] || []) : Object.keys(PARTS));
       Object.entries(PARTS).forEach(([k, objs]) => objs.forEach((o) => { o.visible = keep.has(k); }));
-      BODY.visible = true;   // body stays; isolate only hides the other organs
+      BODY.visible = !ISO.on;   // isolated mode: no body, only the selected drug's organ
       Object.keys(LAYERS).forEach((k) => {
         const on = !ISO.on && LAYSTATE[k];
         LAYERS[k].visible = on;
