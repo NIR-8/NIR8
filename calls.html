@@ -31,6 +31,8 @@ button.danger{border-color:var(--bad);color:var(--bad)}
 .badge{display:inline-block;font-size:12px;border-radius:999px;padding:2px 10px;margin-top:6px;border:1px solid currentColor}
 .ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}.blue{color:var(--blue)}.muted{color:var(--muted)}
 .lines{margin:6px 0 0;padding:0;list-style:none;color:var(--muted);font-size:13px}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row button{flex:1}.row input{flex:1;min-width:90px}
+.stat{margin:2px 0;font-size:14px}
 .empty{color:var(--muted);text-align:center;padding:26px 0}
 [hidden]{display:none!important}
 </style>
@@ -59,6 +61,22 @@ button.danger{border-color:var(--bad);color:var(--bad)}
         <button class="small" id="lock" type="button">Lock</button>
       </span>
     </div>
+    <div class="card" id="phone"></div>
+    <div class="card" id="cmd">
+      <div class="who" style="margin-bottom:8px">Control your phone</div>
+      <div class="row">
+        <button type="button" data-m="30">30 min</button>
+        <button type="button" data-m="60">1 hour</button>
+        <button type="button" data-m="120">2 hours</button>
+        <button type="button" data-m="240">4 hours</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <input id="custom" type="number" min="5" max="720" placeholder="Minutes">
+        <button type="button" id="customGo">Handle calls</button>
+        <button type="button" id="back" class="danger">I'm back</button>
+      </div>
+      <div class="sub" id="cmdMsg" style="margin:8px 0 0">Callers get a polite text asking them to call back. The phone picks this up within a few minutes.</div>
+    </div>
     <div class="chips" id="chips"></div>
     <div id="feed"></div>
     <div style="margin-top:18px;text-align:center"><button class="small danger" id="clear" type="button">Delete all logs</button></div>
@@ -68,7 +86,7 @@ button.danger{border-color:var(--bad);color:var(--bad)}
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, signInWithEmailAndPassword, signOut, setPersistence, browserSessionPersistence } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import { getFirestore, collection, query, orderBy, limit, getDocs, deleteDoc, doc } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { getFirestore, collection, query, orderBy, limit, getDocs, getDoc, addDoc, deleteDoc, doc } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 const app = initializeApp({
   apiKey: 'AIzaSyAF1nxXeZhz7LvWpQFTnFYNifuZII_R-mE',
@@ -80,7 +98,7 @@ setPersistence(auth, browserSessionPersistence).catch(() => {});
 
 const $ = id => document.getElementById(id);
 const ENC = new TextEncoder(), DEC = new TextDecoder(), ITER = 600000;
-let PASS = '', IDS = [];
+let PASS = '', IDS = [], SALT = '';
 const keys = new Map();   // salt -> derived key (one slow derivation per salt)
 
 const fromB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
@@ -88,7 +106,7 @@ function keyFor(salt) {
   if (!keys.has(salt)) keys.set(salt, (async () => {
     const raw = await crypto.subtle.importKey('raw', ENC.encode(PASS), 'PBKDF2', false, ['deriveKey']);
     return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: fromB64(salt), iterations: ITER, hash: 'SHA-256' },
-      raw, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+      raw, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
   })());
   return keys.get(salt);
 }
@@ -96,6 +114,23 @@ async function decrypt(salt, b64) {
   const buf = fromB64(b64), key = await keyFor(salt);
   const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, key, buf.slice(12));
   return JSON.parse(DEC.decode(pt));
+}
+
+const toB64 = bytes => { let s = ''; bytes.forEach(b => { s += String.fromCharCode(b); }); return btoa(s); };
+async function encryptCmd(obj) {
+  const key = await keyFor(SALT), iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, ENC.encode(JSON.stringify(obj))));
+  const out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12);
+  return toB64(out);
+}
+async function sendCmd(obj, okText) {
+  const msg = $('cmdMsg');
+  if (!SALT) { msg.textContent = 'Waiting for the phone to check in once. Try again in a few minutes.'; return; }
+  try {
+    obj.t = Date.now();
+    await addDoc(collection(db, 'commands'), { ts: Date.now(), salt: SALT, data: await encryptCmd(obj) });
+    msg.textContent = okText + ' The phone picks it up within a few minutes.';
+  } catch (e) { msg.textContent = 'Could not send. Publish the new Firestore rules and try again.'; }
 }
 
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -165,6 +200,27 @@ function render(rows) {
   }
 }
 
+async function loadStatus() {
+  const box = $('phone'); box.replaceChildren();
+  let st = null;
+  try { const s = await getDoc(doc(db, 'status', 'phone')); if (s.exists()) { const x = s.data(); st = await decrypt(x.salt, x.data); SALT = x.salt; } } catch (e) {}
+  if (!st) {
+    box.append(el('div', 'who', 'Phone status'), el('div', 'sub', 'No check-in yet. It appears a few minutes after you save the call log settings in the app.'));
+    return;
+  }
+  const mins = Math.max(0, Math.round((Date.now() - st.t) / 60000)), stale = mins > 20;
+  const top = el('div', 'top');
+  top.append(el('span', 'who ' + (stale ? 'bad' : 'ok'), stale ? 'Phone not checking in' : 'Phone online'), el('span', 'time', mins < 1 ? 'just now' : mins + ' min ago'));
+  box.append(top);
+  const line = (t, cls) => box.append(el('div', 'stat ' + (cls || ''), t));
+  if (stale) line('No check-in for ' + mins + ' min. The phone may be off, offline, or the app was stopped.', 'bad');
+  if (st.bat >= 0) line('Battery ' + st.bat + '%' + (st.chg ? ' (charging)' : ''), st.bat <= 15 && !st.chg ? 'bad' : '');
+  line(st.busy > Date.now() ? 'Handling calls until ' + new Date(st.busy).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : 'Normal call handling', st.busy > Date.now() ? 'blue' : '');
+  if (!st.on) line('Pickup is switched OFF in the app', 'bad');
+  if (!st.scr) line('Pickup is not the call screening app, so it cannot handle calls', 'bad');
+  if (st.q > 0) line(st.q + ' log entries waiting to upload', 'warn');
+}
+
 async function load() {
   $('status').textContent = 'Loading...';
   const snap = await getDocs(query(collection(db, 'calllogs'), orderBy('ts', 'desc'), limit(400)));
@@ -172,16 +228,17 @@ async function load() {
   const rows = []; let bad = 0;
   for (const d of snap.docs) {
     const x = d.data();
-    try { const p = await decrypt(x.salt, x.data); rows.push({ t: p.t || x.ts, l: p.l }); } catch (e) { bad++; }
+    try { const p = await decrypt(x.salt, x.data); rows.push({ t: p.t || x.ts, l: p.l }); if (!SALT) SALT = x.salt; } catch (e) { bad++; }
   }
   if (snap.size && bad === snap.size) throw new Error('wrong-passphrase');
   rows.sort((a, b) => a.t - b.t);
   render(rows);
+  await loadStatus();
   $('status').textContent = 'Updated ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 }
 
 function lockUp(message) {
-  PASS = ''; IDS = []; keys.clear();
+  PASS = ''; IDS = []; SALT = ''; keys.clear();
   signOut(auth).catch(() => {});
   $('app').hidden = true; $('login').hidden = false;
   $('feed').replaceChildren(); $('pass').value = ''; $('pw').value = '';
@@ -210,6 +267,15 @@ $('clear').addEventListener('click', async () => {
   try { await Promise.all(IDS.map(id => deleteDoc(doc(db, 'calllogs', id)))); await load(); }
   catch (e) { $('status').textContent = 'Delete failed'; }
 });
+document.querySelectorAll('#cmd [data-m]').forEach(b => b.addEventListener('click', () => {
+  const m = Number(b.dataset.m); sendCmd({ c: 'busy', m }, 'Sent: handle calls for ' + (m >= 60 ? m / 60 + ' h' : m + ' min') + '.');
+}));
+$('customGo').addEventListener('click', () => {
+  const m = Math.round(Number($('custom').value));
+  if (!(m >= 5 && m <= 720)) { $('cmdMsg').textContent = 'Enter 5 to 720 minutes.'; return; }
+  sendCmd({ c: 'busy', m }, 'Sent: handle calls for ' + m + ' min.');
+});
+$('back').addEventListener('click', () => sendCmd({ c: 'stop' }, 'Sent: back to normal.'));
 setInterval(() => { if (PASS && !document.hidden) load().catch(() => {}); }, 60000);
 </script>
 </body>

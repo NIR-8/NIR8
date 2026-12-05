@@ -47,6 +47,27 @@ service cloud.firestore {
       allow read, delete: if isAdmin();
     }
 
+    // Phone status (encrypted heartbeat): the phone writes it, only the admin reads it.
+    match /status/phone {
+      allow create, update: if isPhone()
+        && request.resource.data.keys().hasOnly(['ts', 'salt', 'data'])
+        && request.resource.data.ts is int
+        && request.resource.data.salt is string && request.resource.data.salt.size() < 40
+        && request.resource.data.data is string && request.resource.data.data.size() < 2000;
+      allow read: if isAdmin();
+    }
+
+    // Commands from the website (encrypted with your passphrase key, so only you can make a valid one):
+    // the admin adds them, the phone reads and deletes them.
+    match /commands/{id} {
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['ts', 'salt', 'data'])
+        && request.resource.data.ts is int
+        && request.resource.data.salt is string && request.resource.data.salt.size() < 40
+        && request.resource.data.data is string && request.resource.data.data.size() < 1000;
+      allow read, delete: if isPhone();
+    }
+
     // everything else is closed
     match /{document=**} {
       allow read, write: if false;
