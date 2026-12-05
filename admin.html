@@ -1460,7 +1460,7 @@ textarea { width:100%; padding:9px 10px; border:1px solid #cfd6df; border-radius
 
 
   /* ───────── CALLS ───────── */
-  const CL = { pass: '', rows: [], ids: [], salt: '', st: null, keys: new Map(), busy: false, timer: null };
+  const CL = { pass: '', rows: [], ids: [], salt: '', st: null, keys: new Map(), busy: false, timer: null, sent: [], tick: 0 };
   const CL_ENC = new TextEncoder(), CL_DEC = new TextDecoder(), CL_ITER = 600000;
   const b64d = (x) => Uint8Array.from(atob(x), (c) => c.charCodeAt(0));
   const b64e = (u) => { let x = ''; u.forEach((b) => { x += String.fromCharCode(b); }); return btoa(x); };
@@ -1480,7 +1480,7 @@ textarea { width:100%; padding:9px 10px; border:1px solid #cfd6df; border-radius
     const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, CL_ENC.encode(JSON.stringify(obj))));
     const out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12); return b64e(out);
   }
-  function clLock() { clearInterval(CL.timer); CL.pass = ''; CL.rows = []; CL.ids = []; CL.salt = ''; CL.st = null; CL.keys.clear(); }
+  function clLock() { clearInterval(CL.timer); CL.pass = ''; CL.rows = []; CL.ids = []; CL.salt = ''; CL.st = null; CL.sent = []; CL.keys.clear(); }
   async function clLoad() {
     const { logs, status } = await NIR8Backend.callsLoad();
     const rows = []; let bad = 0; CL.ids = logs.map((l) => l.id); CL.salt = '';
@@ -1523,9 +1523,17 @@ textarea { width:100%; padding:9px 10px; border:1px solid #cfd6df; border-radius
 
   async function clSend(obj, ok) {
     if (!CL.salt) { toast('Waiting for the phone to check in once. Try again in a few minutes.', 'bad'); return false; }
-    try { obj.t = Date.now(); await NIR8Backend.callsSend(CL.salt, await clEnc(obj)); toast(ok + ' The phone picks it up within a few minutes.', 'ok'); return true; }
-    catch (e) { toast('Could not send. Publish the new Firestore rules and try again.', 'bad'); return false; }
+    try {
+      obj.t = Date.now(); await NIR8Backend.callsSend(CL.salt, await clEnc(obj));
+      CL.sent.unshift({ t: obj.t, label: ok.replace(/^Sent: /, '').replace(/\.$/, '') }); CL.sent = CL.sent.slice(0, 6);
+      toast(ok + ' Waiting for the phone: it checks in every 2 to 10 minutes.', 'ok'); if (S.tab === 'calls') clPaint(); return true;
+    } catch (e) {
+      const m = (e && (e.code || e.message)) || '';
+      toast(/permission/i.test(m) ? 'Firestore refused the command. Publish the latest firestore.rules (the commands size limit was raised).' : 'Could not send: ' + ((e && e.message) || e), 'bad');
+      return false;
+    }
   }
+  const clPending = () => !!CL.st && CL.sent.some((s) => Date.now() - s.t < 30 * 60e3 && (CL.st.lc === undefined || CL.st.lc < s.t));
 
   // paints only the live part (status + log) so typed text in the controls is never lost on refresh
   function clPaint() {
@@ -1543,6 +1551,17 @@ textarea { width:100%; padding:9px 10px; border:1px solid #cfd6df; border-radius
       if (!st.scr) warn.push('Pickup is not the call screening app, so it cannot handle calls.');
       if (st.q > 0) warn.push(st.q + ' log entries waiting to upload.');
       box.append(h('div', { class: 'card small' }, bits, ...warn.map((w) => h('div', { class: 'cl-bad' }, w))));
+    }
+    if (CL.sent.length) {
+      const lc = st ? st.lc : undefined;
+      box.append(h('div', { class: 'card small' }, h('b', {}, 'Commands you sent'),
+        ...CL.sent.map((s) => {
+          let tag = 'waiting for the phone';
+          if (lc === undefined && st) tag = 'sent (install the new Pickup app to see confirmations)';
+          else if (lc !== undefined && lc >= s.t) tag = s.t === lc && st.lcm ? 'phone confirmed: ' + st.lcm : 'phone confirmed';
+          else if (Date.now() - s.t > 30 * 60e3) tag = 'no confirmation (the phone ignores commands older than 30 min)';
+          return h('div', {}, clTime(s.t) + ' · ' + s.label + ' · ' + tag);
+        })));
     }
     const cards = clGroup(CL.rows), today = cards.filter((c) => c.call && clDay(c.t) === 'Today');
     const count = (re) => today.filter((c) => re.test((c.title + ' ' + c.lines.join(' ')).toLowerCase())).length;
@@ -1581,7 +1600,7 @@ textarea { width:100%; padding:9px 10px; border:1px solid #cfd6df; border-radius
         btn.disabled = true; btn.textContent = 'Unlocking…';
         try { await clLoad(); } catch (e) { clLock(); btn.disabled = false; btn.textContent = 'Unlock'; toast(e.message === 'wrong-passphrase' ? 'Wrong passphrase.' : e.message, 'bad'); return; }
         renderTab();
-        clearInterval(CL.timer); CL.timer = setInterval(() => { if (CL.pass && S.tab === 'calls' && !document.hidden) clRefresh(true); }, 60000);
+        clearInterval(CL.timer); CL.timer = setInterval(() => { if (CL.pass && S.tab === 'calls' && !document.hidden && (clPending() || ++CL.tick % 3 === 0)) clRefresh(true); }, 20000);
       };
       const btn = h('button', { class: 'btn primary', type: 'button', onclick: go }, 'Unlock');
       pass.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
@@ -1612,7 +1631,7 @@ textarea { width:100%; padding:9px 10px; border:1px solid #cfd6df; border-radius
         h('button', { class: 'btn tiny', type: 'button', onclick: () => clRefresh(false) }, 'Refresh'),
         h('button', { class: 'btn tiny', type: 'button', onclick: () => { clLock(); renderTab(); } }, 'Lock')),
       h('div', { class: 'card' },
-        h('b', {}, 'Handle calls'),
+        h('b', {}, 'Handle calls'), h('div', { class: 'muted small' }, 'The time counts from the moment you press the button, even if the phone picks it up a few minutes later.'),
         h('div', { class: 'row gap wrap mt' },
           [30, 60, 120, 240].map((m) => h('button', { class: 'btn', type: 'button', onclick: () => busy(m) }, m < 60 ? m + ' min' : m / 60 + (m === 60 ? ' hour' : ' hours'))),
           minsIn, h('button', { class: 'btn', type: 'button', onclick: () => { const m = Math.round(Number(minsIn.value)); if (!(m >= 5 && m <= 720)) { toast('Enter 5 to 720 minutes.', 'bad'); return; } busy(m); } }, 'Go'),
