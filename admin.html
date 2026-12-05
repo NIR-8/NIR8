@@ -6,45 +6,46 @@
 <meta name="robots" content="noindex, nofollow">
 <title>NIR8 Admin</title>
 <style>
-:root { --g:#157347; --g2:#e8f5e9; --ink:#1a1a1a; --mut:#6b7480; --line:#e3e7ee; --bg:#f4f6f8; --warn:#b86e00; --bad:#c62828; }
+:root { --g:#157347; --g2:#e8f5e9; --ink:#1a1a1a; --mut:#6b7480; --line:#e3e7ee; --bg:#f4f6f8; --warn:#b86e00; --bad:#c62828; --card:#fff; --soft:#f3f6f4; --inp:var(--inp); --okbg:#e6f4ea; --okfg:#137333; --warnbg:#fff3dd; --badbg:#fff6f5; --blue:#1565c0; --ink2:#394150; }
+@media (prefers-color-scheme: dark) { :root { --g:#4cc38a; --g2:#1d3a2b; --ink:#e8ede9; --mut:#9aa6a0; --line:#2b3730; --bg:#0e1411; --warn:#f0a43a; --bad:#ef6b6b; --card:#171f1a; --soft:#1f2924; --inp:#3a4741; --okbg:#1d3a2b; --okfg:#6fd9a3; --warnbg:#3a2d12; --badbg:#3a1d1b; --blue:#7db3ff; --ink2:#c3ccc6; } }
 * { box-sizing: border-box; }
-html { color-scheme: light; }
+html { color-scheme: light dark; }
 body { margin:0; font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--ink); font-size:14px; line-height:1.45; }
 [hidden] { display:none !important; }
 button, input, select { font: inherit; }
 button { cursor:pointer; }
-input[type=text], input[type=password], input[type=number], select { width:100%; padding:9px 10px; border:1px solid #cfd6df; border-radius:8px; background:#fff; color:var(--ink); }
+input[type=text], input[type=password], input[type=number], select { width:100%; padding:9px 10px; border:1px solid var(--inp); border-radius:8px; background:var(--card); color:var(--ink); }
 input:focus, select:focus, button:focus-visible { outline:2px solid var(--g); outline-offset:1px; }
 .muted { color:var(--mut); } .small { font-size:12px; } .mt { margin-top:12px; } .sp { flex:1; }
 
 /* login */
 #loginView { min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px; }
-.login { width:100%; max-width:380px; background:#fff; border-radius:16px; padding:26px; box-shadow:0 10px 40px rgba(20,40,60,.12); }
+.login { width:100%; max-width:380px; background:var(--card); border-radius:16px; padding:26px; box-shadow:0 10px 40px rgba(20,40,60,.12); }
 .login h1 { margin:0 0 4px; font-size:22px; } .login p { margin:0 0 16px; color:var(--mut); }
-.login label, .field { display:block; margin-top:12px; font-weight:600; font-size:12px; color:#394150; }
+.login label, .field { display:block; margin-top:12px; font-weight:600; font-size:12px; color:var(--ink2); }
 .login input, .field input { margin-top:4px; font-weight:400; }
-.err, .msg.bad { color:var(--bad); font-size:13px; min-height:18px; margin-top:10px; } .msg.ok { color:#137333; font-size:13px; margin-top:10px; }
+.err, .msg.bad { color:var(--bad); font-size:13px; min-height:18px; margin-top:10px; } .msg.ok { color:var(--okfg); font-size:13px; margin-top:10px; }
 .login details { margin-top:16px; font-size:12px; color:var(--mut); } .login summary { cursor:pointer; font-weight:600; }
-.login ol { padding-left:18px; } .login code, .code { background:#f1f3f4; padding:1px 5px; border-radius:4px; font-size:12px; word-break:break-all; }
-.btn { border:1px solid var(--line); background:#fff; color:var(--ink); padding:8px 14px; border-radius:8px; font-weight:600; }
-.btn:hover { background:#f2f6f3; } .btn:disabled { opacity:.45; cursor:not-allowed; }
+.login ol { padding-left:18px; } .login code, .code { background:var(--soft); padding:1px 5px; border-radius:4px; font-size:12px; word-break:break-all; }
+.btn { border:1px solid var(--line); background:var(--card); color:var(--ink); padding:8px 14px; border-radius:8px; font-weight:600; }
+.btn:hover { background:var(--soft); } .btn:disabled { opacity:.45; cursor:not-allowed; }
 .btn.primary { background:var(--g); border-color:var(--g); color:#fff; } .btn.primary:hover { background:#106038; }
 .btn.danger { color:var(--bad); } .btn.ghost { background:transparent; } .btn.tiny { padding:3px 9px; font-size:12px; }
 .btn.block { width:100%; margin-top:16px; padding:11px; }
 .filebtn { display:inline-block; }
 
 /* app shell */
-.topbar { position:sticky; top:0; z-index:30; display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:10px 16px; background:#fff; border-bottom:1px solid var(--line); }
+.topbar { position:sticky; top:0; z-index:30; display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:10px 16px; background:var(--card); border-bottom:1px solid var(--line); }
 .topbar h1 { font-size:16px; margin:0 8px 0 0; }
-.chip { padding:3px 10px; border-radius:20px; font-size:12px; font-weight:600; } .chip.ok { background:#e6f4ea; color:#137333; } .chip.warn { background:#fff3dd; color:var(--warn); }
-.banner { background:#fff3dd; color:#7a4300; padding:10px 16px; font-size:13px; border-bottom:1px solid #f1d9a8; }
+.chip { padding:3px 10px; border-radius:20px; font-size:12px; font-weight:600; } .chip.ok { background:var(--okbg); color:var(--okfg); } .chip.warn { background:var(--warnbg); color:var(--warn); }
+.banner { background:var(--warnbg); color:var(--warn); padding:10px 16px; font-size:13px; border-bottom:1px solid var(--line); }
 .tabs { display:flex; gap:4px; padding:10px 16px 0; overflow-x:auto; }
 .tab { border:none; background:transparent; padding:9px 14px; border-radius:10px 10px 0 0; font-weight:600; color:var(--mut); white-space:nowrap; }
-.tab.on { background:#fff; color:var(--g); box-shadow:0 -1px 0 var(--line) inset; }
+.tab.on { background:var(--card); color:var(--g); box-shadow:0 -1px 0 var(--line) inset; }
 main { padding:0 16px 40px; max-width:1180px; margin:0 auto; }
 .tabs, .topbar { max-width:none; }
-#tabBody { background:#fff; border-radius:0 12px 12px 12px; padding:16px; }
-.card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:14px; }
+#tabBody { background:var(--card); border-radius:0 12px 12px 12px; padding:16px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:14px; }
 .card.empty { text-align:center; padding:28px; }
 .cardhead { display:flex; align-items:baseline; gap:10px; margin-bottom:10px; flex-wrap:wrap; }
 .row { display:flex; align-items:center; } .row.gap { gap:8px; } .row.wrap { flex-wrap:wrap; }
@@ -54,11 +55,11 @@ main { padding:0 16px 40px; max-width:1180px; margin:0 auto; }
 
 /* products */
 .plist { display:flex; flex-direction:column; gap:6px; margin-bottom:12px; }
-.pitem { display:flex; align-items:center; gap:8px; padding:9px 10px; border:1px solid var(--line); border-radius:9px; background:#fff; cursor:pointer; }
-.pitem.on { border-color:var(--g); background:var(--g2); } .pitem.over { outline:2px dashed var(--g); } .pitem.manual { background:#fafafa; }
+.pitem { display:flex; align-items:center; gap:8px; padding:9px 10px; border:1px solid var(--line); border-radius:9px; background:var(--card); cursor:pointer; }
+.pitem.on { border-color:var(--g); background:var(--g2); } .pitem.over { outline:2px dashed var(--g); } .pitem.manual { background:var(--soft); }
 .grip { color:#9aa0a6; cursor:grab; user-select:none; } .pname { flex:1; font-weight:600; } .pmeta { color:var(--mut); font-size:12px; }
-.stepper { display:inline-flex; align-items:center; border:1px solid #cfd6df; border-radius:8px; overflow:hidden; }
-.sbtn { border:none; background:#f4f6f8; width:32px; height:32px; font-size:18px; } .sbtn:disabled { opacity:.4; }
+.stepper { display:inline-flex; align-items:center; border:1px solid var(--inp); border-radius:8px; overflow:hidden; }
+.sbtn { border:none; background:var(--soft); color:var(--ink); width:32px; height:32px; font-size:18px; } .sbtn:disabled { opacity:.4; }
 .stepval { min-width:34px; text-align:center; font-weight:700; }
 .tscroll { overflow-x:auto; } table.lots { border-collapse:collapse; width:100%; min-width:440px; }
 .lots th, .lots td { padding:5px; text-align:center; } .lots th { font-size:12px; color:var(--mut); }
@@ -67,49 +68,49 @@ main { padding:0 16px 40px; max-width:1180px; margin:0 auto; }
 .narrow { width:80px !important; }
 
 /* formulas (typed as text) */
-.testbar { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:12px; padding:8px 10px; background:#f7f8fa; border-radius:8px; }
+.testbar { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:12px; padding:8px 10px; background:var(--soft); border-radius:8px; }
 .testbar label { display:flex; align-items:center; gap:6px; font-weight:600; } .testbar input { width:90px; padding:6px 8px; }
 .fb { border:1px solid var(--line); border-radius:10px; padding:12px; margin-bottom:12px; }
 .fb-head { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:8px; } .fb-head .btn { margin-left:auto; }
-.fb-pretty { margin-top:10px; font-size:15px; font-weight:600; } .fb-status { margin-top:4px; font-size:12px; } .fb-status.ok { color:#137333; } .fb-status.bad { color:var(--bad); }
+.fb-pretty { margin-top:10px; font-size:15px; font-weight:600; } .fb-status { margin-top:4px; font-size:12px; } .fb-status.ok { color:var(--okfg); } .fb-status.bad { color:var(--bad); }
 .fb-text { width:100%; margin-top:6px; font-family:ui-monospace, Menlo, Consolas, monospace; font-size:16px; }
 
 .pickbtn { display:inline-flex; align-items:center; justify-content:center; width:36px; height:36px; padding:0; }
 .pickbtn.on { background:#1a73e8; border-color:#1a73e8; color:#fff; }
 .htmlsplit { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px; margin-top:8px; align-items:start; }
 .htmlsplit textarea, .htmlsplit iframe { width:100%; height:78vh; box-sizing:border-box; }
-.htmlsplit iframe { border:1px solid #ccc; border-radius:8px; background:#fff; }
+.htmlsplit iframe { border:1px solid #ccc; border-radius:8px; background:var(--card); }
 .htmlsplit textarea { font:12px/1.4 monospace; white-space:pre; tab-size:2; }
 @media (max-width:900px) { .htmlsplit { grid-template-columns:minmax(0,1fr); } .htmlsplit textarea, .htmlsplit iframe { height:46vh; } }
 /* layout editor */
-.lay-canvas { padding:10px; border-radius:10px; background:repeating-linear-gradient(90deg,#f3f6f4 0,#f3f6f4 calc(100%/12 - 1px),#e4ebe6 calc(100%/12 - 1px),#e4ebe6 calc(100%/12)); }
+.lay-canvas { padding:10px; border-radius:10px; background:repeating-linear-gradient(90deg,var(--soft) 0,var(--soft) calc(100%/12 - 1px),var(--line) calc(100%/12 - 1px),var(--line) calc(100%/12)); }
 .lay-row { display:flex; gap:12px; align-items:flex-start; justify-content:center; }
-.lay-strip { height:10px; margin:2px 0; border-radius:5px; transition:height .1s; } .lay-strip.over { height:28px; background:#c8e6c9; }
-.lay-block { position:relative; background:#fff; border:2px solid #b9c7be; border-radius:10px; padding:10px 14px 10px 10px; overflow:hidden; cursor:grab; min-width:0; }
+.lay-strip { height:10px; margin:2px 0; border-radius:5px; transition:height .1s; } .lay-strip.over { height:28px; background:var(--g2); }
+.lay-block { position:relative; background:var(--card); border:2px solid var(--line); border-radius:10px; padding:10px 14px 10px 10px; overflow:hidden; cursor:grab; min-width:0; }
 .lay-block.sel { border-color:var(--g); box-shadow:0 0 0 3px rgba(21,115,71,.18); }
 .lay-block.drop-before { box-shadow:inset 6px 0 0 var(--g); } .lay-block.drop-after { box-shadow:inset -6px 0 0 var(--g); }
 .lb-title { font-weight:700; } .lb-tab { font-size:11px; color:var(--g); font-weight:600; } .lb-meta { font-size:11px; color:var(--mut); margin-top:6px; }
 .lb-hr { position:absolute; top:0; right:0; bottom:0; width:12px; cursor:ew-resize; background:rgba(21,115,71,.22); touch-action:none; }
 .lb-hb { position:absolute; left:0; right:12px; bottom:0; height:10px; cursor:ns-resize; background:rgba(21,115,71,.14); touch-action:none; }
-.lay-panel { margin-top:12px; padding:10px 12px; background:#f7f8fa; border-radius:10px; }
+.lay-panel { margin-top:12px; padding:10px 12px; background:var(--soft); border-radius:10px; }
 .hist .hrow { display:flex; gap:12px; align-items:center; padding:7px 0; border-bottom:1px solid var(--line); } .hist .hrow .btn { margin-left:auto; }
 .hent { border-bottom:1px solid var(--line); padding:8px 0; }
 .hent summary { display:flex; gap:10px; align-items:center; cursor:pointer; flex-wrap:wrap; }
 .hent summary .btn { margin-left:auto; }
 .hchg { display:flex; gap:10px; align-items:center; flex-wrap:wrap; padding:7px 4px 7px 18px; border-top:1px dashed var(--line); }
 .hchg .lab { font-weight:600; } .hchg .vals { flex:1; min-width:160px; color:var(--mut); font-size:12px; word-break:break-word; }
-.hchg .btn { margin-left:auto; } .chip.done { background:#eef0f3; color:#394150; }
+.hchg .btn { margin-left:auto; } .chip.done { background:var(--soft); color:var(--ink2); }
 
 /* modal + toast */
 .modal { position:fixed; inset:0; background:rgba(0,0,0,.45); display:flex; align-items:center; justify-content:center; z-index:60; padding:16px; }
-.modal-card { background:#fff; border-radius:14px; padding:20px; max-width:440px; width:100%; } .modal-card ul { padding-left:18px; color:var(--bad); }
+.modal-card { background:var(--card); border-radius:14px; padding:20px; max-width:440px; width:100%; } .modal-card ul { padding-left:18px; color:var(--bad); }
 .toast { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); background:#1f2933; color:#fff; padding:10px 16px; border-radius:10px; opacity:0; pointer-events:none; z-index:80; max-width:92vw; }
 .toast.show { opacity:1; } .toast.ok { background:#137333; } .toast.bad { background:var(--bad); }
 
-.sbox { border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-top:12px; background:#fff; }
+.sbox { border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-top:12px; background:var(--card); }
 .bbox { border-top:1px dashed var(--line); margin-top:12px; padding-top:10px; }
 .xrow { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:8px; }
-.xkey { font-weight:700; min-width:26px; text-align:center; border:1px solid var(--line); border-radius:6px; padding:4px 8px; background:#f7f9fa; }
+.xkey { font-weight:700; min-width:26px; text-align:center; border:1px solid var(--line); border-radius:6px; padding:4px 8px; background:var(--soft); }
 .xrow input { margin-top:0; max-width:220px; } .xrow input.sm { max-width:110px; }
 .tgl-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:0 18px; }
 .tgl-grid .switch { margin:5px 0; font-size:14px; }
@@ -117,16 +118,16 @@ main { padding:0 16px 40px; max-width:1180px; margin:0 auto; }
 /* batch list view */
 table.btable { border-collapse:collapse; width:100%; min-width:760px; }
 .btable th { text-align:left; font-size:11px; letter-spacing:.3px; text-transform:uppercase; color:var(--mut); padding:6px 6px; border-bottom:1px solid var(--line); }
-.btable td { padding:5px 4px; vertical-align:middle; border-bottom:1px solid #f0f2f5; }
+.btable td { padding:5px 4px; vertical-align:middle; border-bottom:1px solid var(--line); }
 .btable th.ctr, .btable td.ctr { text-align:center; }
 .btable td input[type=text], .btable td input[type=number] { padding:7px 8px; }
-.btable tr.bad td { background:#fff6f5; }
+.btable tr.bad td { background:var(--badbg); }
 .btable td.acts { white-space:nowrap; text-align:right; } .btable td.acts .btn { margin-left:3px; }
 .btable tr.off td { opacity:.45; } .btable tr.off td.acts { opacity:1; }
-.btable tr.bdetail td { background:#f9fbf9; padding:8px 6px; }
-textarea { width:100%; padding:9px 10px; border:1px solid #cfd6df; border-radius:8px; background:#fff; color:var(--ink); font:inherit; resize:vertical; }
+.btable tr.bdetail td { background:var(--soft); padding:8px 6px; }
+textarea { width:100%; padding:9px 10px; border:1px solid var(--inp); border-radius:8px; background:var(--card); color:var(--ink); font:inherit; resize:vertical; }
 .cl-badge { display:inline-block; font-size:11px; font-weight:600; border-radius:999px; padding:1px 9px; border:1px solid currentColor; }
-.cl-ok { color:#137333; } .cl-bad { color:var(--bad); } .cl-warn { color:var(--warn); } .cl-blue { color:#1565c0; } .cl-muted { color:var(--mut); }
+.cl-ok { color:var(--okfg); } .cl-bad { color:var(--bad); } .cl-warn { color:var(--warn); } .cl-blue { color:var(--blue); } .cl-muted { color:var(--mut); }
 .cl-call { padding:10px 12px; margin-bottom:8px; } .cl-top { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
 .cl-lines { margin:6px 0 0; padding:0 0 0 16px; color:var(--mut); font-size:12px; }
 .cl-day { font-size:12px; color:var(--mut); margin:14px 2px 6px; text-transform:uppercase; letter-spacing:.04em; }
@@ -1460,7 +1461,7 @@ textarea { width:100%; padding:9px 10px; border:1px solid #cfd6df; border-radius
 
 
   /* ───────── CALLS ───────── */
-  const CL = { pass: '', rows: [], ids: [], salt: '', st: null, keys: new Map(), busy: false, timer: null, sent: [], tick: 0 };
+  const CL = { pass: '', rows: [], ids: [], salt: '', st: null, keys: new Map(), busy: false, timer: null, sent: [], tick: 0, unsub: null, live: false, chain: Promise.resolve(), logSalt: '', stSalt: '', q: '', f: '' };
   const CL_ENC = new TextEncoder(), CL_DEC = new TextDecoder(), CL_ITER = 600000;
   const b64d = (x) => Uint8Array.from(atob(x), (c) => c.charCodeAt(0));
   const b64e = (u) => { let x = ''; u.forEach((b) => { x += String.fromCharCode(b); }); return btoa(x); };
@@ -1480,16 +1481,42 @@ textarea { width:100%; padding:9px 10px; border:1px solid #cfd6df; border-radius
     const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, CL_ENC.encode(JSON.stringify(obj))));
     const out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12); return b64e(out);
   }
-  function clLock() { clearInterval(CL.timer); CL.pass = ''; CL.rows = []; CL.ids = []; CL.salt = ''; CL.st = null; CL.sent = []; CL.keys.clear(); }
-  async function clLoad() {
-    const { logs, status } = await NIR8Backend.callsLoad();
-    const rows = []; let bad = 0; CL.ids = logs.map((l) => l.id); CL.salt = '';
+  function clLock() { clearInterval(CL.timer); if (CL.unsub) { CL.unsub(); CL.unsub = null; } CL.live = false; CL.q = ''; CL.f = ''; CL.pass = ''; CL.rows = []; CL.ids = []; CL.salt = ''; CL.st = null; CL.sent = []; CL.keys.clear(); }
+  // logs and status are applied separately so live snapshots and the manual refresh share the same code
+  async function clApplyLogs(logs) {
+    const rows = []; let bad = 0, salt = '';
+    const prev = new Set(CL.ids), fresh = [];
+    CL.ids = logs.map((l) => l.id);
     for (const d of logs) {
-      try { const p = await clDec(d.salt, d.data); rows.push({ t: p.t || d.ts, l: p.l }); if (!CL.salt) CL.salt = d.salt; } catch { bad++; }
+      try { const p = await clDec(d.salt, d.data); rows.push({ t: p.t || d.ts, l: p.l }); if (!salt) salt = d.salt; if (prev.size && !prev.has(d.id)) fresh.push(String(p.l || '')); } catch { bad++; }
     }
     if (logs.length && bad === logs.length) throw new Error('wrong-passphrase');
-    rows.sort((a, b) => a.t - b.t); CL.rows = rows; CL.st = null;
-    if (status) { try { CL.st = await clDec(status.salt, status.data); CL.salt = status.salt; } catch {} }
+    rows.sort((a, b) => a.t - b.t); CL.rows = rows; CL.logSalt = salt; CL.salt = CL.stSalt || salt;
+    const inc = fresh.find((l) => /^Incoming call from /.test(l));
+    if (inc && S.tab === 'calls') toast('New call: ' + inc.replace('Incoming call from ', ''), 'ok');
+  }
+  async function clApplyStatus(status) {
+    CL.st = null; CL.stSalt = '';
+    if (status) { try { CL.st = await clDec(status.salt, status.data); CL.stSalt = status.salt; } catch {} }
+    CL.salt = CL.stSalt || CL.logSalt || '';
+  }
+  async function clLoad() {
+    const { logs, status } = await NIR8Backend.callsLoad();
+    await clApplyLogs(logs); await clApplyStatus(status);
+  }
+  // live updates: the page repaints the moment the phone writes a log or a status check-in
+  function clWatch() {
+    if (CL.unsub) CL.unsub();
+    CL.live = false; CL.chain = Promise.resolve();
+    const after = (fn) => { CL.chain = CL.chain.then(fn).then(() => {
+      if (CL.pass && S.tab === 'calls' && $('clDyn')) { clPaint(); const st = $('clStatus'); if (st) st.textContent = 'Live · ' + clTime(Date.now()); }
+    }).catch((e) => { if (e && e.message === 'wrong-passphrase') { clLock(); toast('Wrong passphrase.', 'bad'); if (S.tab === 'calls') renderTab(); } }); };
+    try {
+      CL.unsub = NIR8Backend.callsWatch(
+        (logs) => { CL.live = true; after(() => clApplyLogs(logs)); },
+        (status) => { CL.live = true; after(() => clApplyStatus(status)); },
+        () => { CL.live = false; const st = $('clStatus'); if (st) st.textContent = 'Live updates paused, refreshing every minute'; });
+    } catch { CL.live = false; }
   }
   function clOutcome(txt) {
     const t = txt.toLowerCase();
@@ -1568,8 +1595,11 @@ textarea { width:100%; padding:9px 10px; border:1px solid #cfd6df; border-radius
     box.append(h('div', { class: 'row gap wrap', style: 'margin-bottom:6px' },
       [['Calls today', today.length], ['Answered', count(/answered/)], ['Declined', count(/declined/)], ['Texted', count(/texted|asked who/)]].map(([t, n]) => h('span', { class: 'chip ok' }, t + ': ' + n))));
     if (!cards.length) { box.append(h('div', { class: 'muted', style: 'text-align:center;padding:22px 0' }, 'No calls yet.')); return; }
+    const q = CL.q.trim().toLowerCase();
+    const shown = cards.filter((c) => (!q || (c.title + ' ' + c.lines.join(' ')).toLowerCase().includes(q)) && (!CL.f || (c.call && clOutcome(c.lines.join(' '))[0] === CL.f)));
+    if (!shown.length) { box.append(h('div', { class: 'muted', style: 'text-align:center;padding:22px 0' }, 'Nothing matches.')); return; }
     let day = '';
-    cards.forEach((c) => {
+    shown.forEach((c) => {
       const dl = clDay(c.t); if (dl !== day) { day = dl; box.append(h('div', { class: 'cl-day' }, dl)); }
       const num = c.call ? clNumber(c.title) : '';
       const top = h('div', { class: 'cl-top' }, h('b', {}, c.title), h('span', { class: 'sp' }), h('span', { class: 'muted small' }, clTime(c.t)));
@@ -1600,7 +1630,7 @@ textarea { width:100%; padding:9px 10px; border:1px solid #cfd6df; border-radius
         btn.disabled = true; btn.textContent = 'Unlocking…';
         try { await clLoad(); } catch (e) { clLock(); btn.disabled = false; btn.textContent = 'Unlock'; toast(e.message === 'wrong-passphrase' ? 'Wrong passphrase.' : e.message, 'bad'); return; }
         renderTab();
-        clearInterval(CL.timer); CL.timer = setInterval(() => { if (CL.pass && S.tab === 'calls' && !document.hidden && (clPending() || ++CL.tick % 3 === 0)) clRefresh(true); }, 20000);
+        clWatch(); clearInterval(CL.timer); CL.timer = setInterval(() => { if (!(CL.pass && S.tab === 'calls' && !document.hidden)) return; if (!CL.live && (clPending() || ++CL.tick % 3 === 0)) clRefresh(true); else if (CL.live) clPaint(); }, 20000);
       };
       const btn = h('button', { class: 'btn primary', type: 'button', onclick: go }, 'Unlock');
       pass.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
@@ -1627,7 +1657,7 @@ textarea { width:100%; padding:9px 10px; border:1px solid #cfd6df; border-radius
 
     root.append(
       h('div', { class: 'row gap wrap', style: 'margin-bottom:12px' },
-        h('b', {}, 'Calls'), h('span', { class: 'muted small', id: 'clStatus' }, 'Updated ' + clTime(Date.now())), h('span', { class: 'sp' }),
+        h('b', {}, 'Calls'), h('span', { class: 'muted small', id: 'clStatus' }, CL.live ? 'Live' : 'Updated ' + clTime(Date.now())), h('span', { class: 'sp' }),
         h('button', { class: 'btn tiny', type: 'button', onclick: () => clRefresh(false) }, 'Refresh'),
         h('button', { class: 'btn tiny', type: 'button', onclick: () => { clLock(); renderTab(); } }, 'Lock')),
       h('div', { class: 'card' },
@@ -1643,6 +1673,10 @@ textarea { width:100%; padding:9px 10px; border:1px solid #cfd6df; border-radius
         h('label', { class: 'field' }, 'To', to), h('label', { class: 'field' }, 'Message', text),
         h('div', { class: 'mt' }, h('button', { class: 'btn primary', type: 'button', onclick: sendSms }, 'Send text')),
         h('p', { class: 'muted small' }, 'Goes through your phone’s SIM, so normal SMS charges apply. Tap “Text” on any call below to fill the number.')),
+      h('div', { class: 'row gap wrap', style: 'margin-bottom:10px' },
+        h('input', { type: 'text', placeholder: 'Search calls by name or number', value: CL.q, style: 'flex:1;min-width:160px', oninput: (e) => { CL.q = e.target.value; clPaint(); } }),
+        h('select', { style: 'max-width:150px', onchange: (e) => { CL.f = e.target.value; clPaint(); } },
+          [['', 'All outcomes'], ['Answered', 'Answered'], ['Declined', 'Declined'], ['Texted', 'Texted'], ['Rang through', 'Rang through'], ['Silenced', 'Silenced']].map(([v, t]) => h('option', Object.assign({ value: v }, CL.f === v ? { selected: '' } : {}), t)))),
       h('div', { id: 'clDyn' }),
       h('div', { style: 'text-align:center;margin-top:14px' }, h('button', { class: 'btn tiny danger', type: 'button', onclick: async () => {
         if (!CL.ids.length || !confirm('Delete all ' + CL.ids.length + ' log entries? This cannot be undone.')) return;
@@ -1803,6 +1837,13 @@ window.NIR8Backend = {
     let status = null;
     try { const s = await withTimeout(getDoc(doc(db, 'status', 'phone')), 12000, 'status'); if (s.exists()) status = s.data(); } catch {}
     return { logs, status };
+  },
+  callsWatch(onLogs, onStatus, onError) {
+    if (!db || !fsMod) throw new Error('Could not load Firebase.');
+    const u1 = fsMod.onSnapshot(fsMod.query(fsMod.collection(db, 'calllogs'), fsMod.orderBy('ts', 'desc'), fsMod.limit(400)),
+      (snap) => onLogs(snap.docs.map((d) => Object.assign({ id: d.id }, d.data()))), onError);
+    const u2 = fsMod.onSnapshot(doc(db, 'status', 'phone'), (s) => onStatus(s.exists() ? s.data() : null), () => {});
+    return () => { u1(); u2(); };
   },
   async callsSend(salt, data) {
     if (!signedIn) throw new Error('Please sign in again.');
