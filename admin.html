@@ -124,6 +124,12 @@ table.btable { border-collapse:collapse; width:100%; min-width:760px; }
 .btable td.acts { white-space:nowrap; text-align:right; } .btable td.acts .btn { margin-left:3px; }
 .btable tr.off td { opacity:.45; } .btable tr.off td.acts { opacity:1; }
 .btable tr.bdetail td { background:#f9fbf9; padding:8px 6px; }
+textarea { width:100%; padding:9px 10px; border:1px solid #cfd6df; border-radius:8px; background:#fff; color:var(--ink); font:inherit; resize:vertical; }
+.cl-badge { display:inline-block; font-size:11px; font-weight:600; border-radius:999px; padding:1px 9px; border:1px solid currentColor; }
+.cl-ok { color:#137333; } .cl-bad { color:var(--bad); } .cl-warn { color:var(--warn); } .cl-blue { color:#1565c0; } .cl-muted { color:var(--mut); }
+.cl-call { padding:10px 12px; margin-bottom:8px; } .cl-top { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.cl-lines { margin:6px 0 0; padding:0 0 0 16px; color:var(--mut); font-size:12px; }
+.cl-day { font-size:12px; color:var(--mut); margin:14px 2px 6px; text-transform:uppercase; letter-spacing:.04em; }
 </style>
 </head>
 <body>
@@ -662,14 +668,14 @@ table.btable { border-collapse:collapse; width:100%; min-width:760px; }
   }
 
   /* ───────── tabs ───────── */
-  const TABS = [['products', 'Products & formulas'], ['visual', 'Visual editor'], ['layout', 'Page layout'], ['elements', 'Page elements'], ['options', 'Page options'], ['backups', 'Backups'], ['account', 'Account']];
+  const TABS = [['products', 'Products & formulas'], ['visual', 'Visual editor'], ['layout', 'Page layout'], ['elements', 'Page elements'], ['options', 'Page options'], ['calls', 'Calls'], ['backups', 'Backups'], ['account', 'Account']];
   function renderTabs() {
     const nav = $('tabs'); nav.textContent = '';
     TABS.forEach(([id, label]) => nav.append(h('button', { class: 'tab' + (S.tab === id ? ' on' : ''), type: 'button', onclick: () => { S.tab = id; renderTabs(); renderTab(); } }, label)));
   }
   function renderTab() {
     const root = $('tabBody'); root.textContent = '';
-    ({ products: renderProducts, visual: renderVisual, layout: renderLayout, elements: renderElements, options: renderOptions, backups: renderBackups, account: renderAccount })[S.tab](root);
+    ({ products: renderProducts, visual: renderVisual, layout: renderLayout, elements: renderElements, options: renderOptions, calls: renderCalls, backups: renderBackups, account: renderAccount })[S.tab](root);
     $('banner').hidden = !S.defaultPw;
   }
 
@@ -1452,6 +1458,180 @@ table.btable { border-collapse:collapse; width:100%; min-width:760px; }
     window.open('index.html?preview=1', '_blank');
   }
 
+
+  /* ───────── CALLS ───────── */
+  const CL = { pass: '', rows: [], ids: [], salt: '', st: null, keys: new Map(), busy: false, timer: null };
+  const CL_ENC = new TextEncoder(), CL_DEC = new TextDecoder(), CL_ITER = 600000;
+  const b64d = (x) => Uint8Array.from(atob(x), (c) => c.charCodeAt(0));
+  const b64e = (u) => { let x = ''; u.forEach((b) => { x += String.fromCharCode(b); }); return btoa(x); };
+  function clKey(salt) {
+    if (!CL.keys.has(salt)) CL.keys.set(salt, (async () => {
+      const raw = await crypto.subtle.importKey('raw', CL_ENC.encode(CL.pass), 'PBKDF2', false, ['deriveKey']);
+      return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64d(salt), iterations: CL_ITER, hash: 'SHA-256' }, raw, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    })());
+    return CL.keys.get(salt);
+  }
+  async function clDec(salt, data) {
+    const buf = b64d(data), key = await clKey(salt);
+    return JSON.parse(CL_DEC.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, key, buf.slice(12))));
+  }
+  async function clEnc(obj) {
+    const key = await clKey(CL.salt), iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, CL_ENC.encode(JSON.stringify(obj))));
+    const out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12); return b64e(out);
+  }
+  function clLock() { clearInterval(CL.timer); CL.pass = ''; CL.rows = []; CL.ids = []; CL.salt = ''; CL.st = null; CL.keys.clear(); }
+  async function clLoad() {
+    const { logs, status } = await NIR8Backend.callsLoad();
+    const rows = []; let bad = 0; CL.ids = logs.map((l) => l.id); CL.salt = '';
+    for (const d of logs) {
+      try { const p = await clDec(d.salt, d.data); rows.push({ t: p.t || d.ts, l: p.l }); if (!CL.salt) CL.salt = d.salt; } catch { bad++; }
+    }
+    if (logs.length && bad === logs.length) throw new Error('wrong-passphrase');
+    rows.sort((a, b) => a.t - b.t); CL.rows = rows; CL.st = null;
+    if (status) { try { CL.st = await clDec(status.salt, status.data); CL.salt = status.salt; } catch {} }
+  }
+  function clOutcome(txt) {
+    const t = txt.toLowerCase();
+    if (/answered/.test(t)) return ['Answered', 'ok'];
+    if (/rang normally/.test(t)) return ['Rang through', 'muted'];
+    if (/busy mode/.test(t)) return ['Texted', 'blue'];
+    if (/rang out silently/.test(t)) return ['Silenced', 'warn'];
+    if (/declined/.test(t)) return ['Declined', 'bad'];
+    if (/texted|asked who/.test(t)) return ['Texted', 'blue'];
+    if (/asking you/.test(t)) return ['Asked you', 'warn'];
+    return ['Event', 'muted'];
+  }
+  function clGroup(rows) {
+    const cards = []; let cur = null;
+    for (const r of rows) {
+      const line = String(r.l || '');
+      if (/^Incoming call from /.test(line)) { cur = { t: r.t, last: r.t, title: line.replace('Incoming call from ', ''), lines: [], call: true }; cards.push(cur); }
+      else if (cur && cur.call && r.t - cur.last < 10 * 60e3) { cur.lines.push(line.replace(/^\s*->\s*/, '').replace(/^\s*!\s*/, 'Warning: ')); cur.last = r.t; }
+      else { cur = { t: r.t, last: r.t, title: line.trim(), lines: [], call: false }; cards.push(cur); }
+    }
+    return cards.reverse();
+  }
+  function clDay(t) {
+    const d = new Date(t), n = new Date(), y = new Date(n); y.setDate(n.getDate() - 1);
+    if (d.toDateString() === n.toDateString()) return 'Today';
+    if (d.toDateString() === y.toDateString()) return 'Yesterday';
+    return d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
+  }
+  const clTime = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  function clNumber(title) { const m = String(title).match(/\+?\d[\d\s-]{5,}\d/); return m ? m[0].replace(/[\s-]/g, '') : ''; }
+
+  async function clSend(obj, ok) {
+    if (!CL.salt) { toast('Waiting for the phone to check in once. Try again in a few minutes.', 'bad'); return false; }
+    try { obj.t = Date.now(); await NIR8Backend.callsSend(CL.salt, await clEnc(obj)); toast(ok + ' The phone picks it up within a few minutes.', 'ok'); return true; }
+    catch (e) { toast('Could not send. Publish the new Firestore rules and try again.', 'bad'); return false; }
+  }
+
+  // paints only the live part (status + log) so typed text in the controls is never lost on refresh
+  function clPaint() {
+    const box = $('clDyn'); if (!box) return; box.textContent = '';
+    const st = CL.st;
+    if (!st) box.append(h('div', { class: 'card muted small' }, 'No phone check-in yet. It appears a few minutes after you save the call log settings in the app.'));
+    else {
+      const mins = Math.max(0, Math.round((Date.now() - st.t) / 60000)), stale = mins > 20, handling = st.busy > Date.now();
+      const bits = [h('b', { class: stale ? 'cl-bad' : 'cl-ok' }, stale ? 'Phone not checking in' : 'Phone online'), ' · ' + (mins < 1 ? 'just now' : mins + ' min ago')];
+      if (st.bat >= 0) bits.push(' · Battery ' + st.bat + '%' + (st.chg ? ' (charging)' : ''));
+      bits.push(' · ' + (handling ? 'Handling calls until ' + clTime(st.busy) : 'Normal call handling'));
+      const warn = [];
+      if (stale) warn.push('No check-in for ' + mins + ' min. The phone may be off, offline, or the app was stopped.');
+      if (!st.on) warn.push('Pickup is switched OFF in the app.');
+      if (!st.scr) warn.push('Pickup is not the call screening app, so it cannot handle calls.');
+      if (st.q > 0) warn.push(st.q + ' log entries waiting to upload.');
+      box.append(h('div', { class: 'card small' }, bits, ...warn.map((w) => h('div', { class: 'cl-bad' }, w))));
+    }
+    const cards = clGroup(CL.rows), today = cards.filter((c) => c.call && clDay(c.t) === 'Today');
+    const count = (re) => today.filter((c) => re.test((c.title + ' ' + c.lines.join(' ')).toLowerCase())).length;
+    box.append(h('div', { class: 'row gap wrap', style: 'margin-bottom:6px' },
+      [['Calls today', today.length], ['Answered', count(/answered/)], ['Declined', count(/declined/)], ['Texted', count(/texted|asked who/)]].map(([t, n]) => h('span', { class: 'chip ok' }, t + ': ' + n))));
+    if (!cards.length) { box.append(h('div', { class: 'muted', style: 'text-align:center;padding:22px 0' }, 'No calls yet.')); return; }
+    let day = '';
+    cards.forEach((c) => {
+      const dl = clDay(c.t); if (dl !== day) { day = dl; box.append(h('div', { class: 'cl-day' }, dl)); }
+      const num = c.call ? clNumber(c.title) : '';
+      const top = h('div', { class: 'cl-top' }, h('b', {}, c.title), h('span', { class: 'sp' }), h('span', { class: 'muted small' }, clTime(c.t)));
+      if (c.call) { const [label, cls] = clOutcome(c.lines.join(' ')); top.append(h('span', { class: 'cl-badge cl-' + cls }, label)); }
+      if (num) top.append(h('button', { class: 'btn tiny', type: 'button', onclick: () => { const to = $('clTo'); to.value = num; $('clText').focus(); to.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }, 'Text'));
+      const card = h('div', { class: 'card cl-call' }, top);
+      if (c.lines.length) card.append(h('ul', { class: 'cl-lines' }, c.lines.map((l) => h('li', {}, l))));
+      box.append(card);
+    });
+  }
+
+  async function clRefresh(quiet) {
+    if (CL.busy) return; CL.busy = true;
+    const st = $('clStatus'); if (st && !quiet) st.textContent = 'Loading…';
+    try { await clLoad(); if (S.tab === 'calls' && $('clDyn')) { clPaint(); if (st) st.textContent = 'Updated ' + clTime(Date.now()); } }
+    catch (e) {
+      if (e.message === 'wrong-passphrase') { clLock(); toast('Wrong passphrase.', 'bad'); if (S.tab === 'calls') renderTab(); }
+      else if (st) st.textContent = 'Refresh failed: ' + e.message;
+    }
+    CL.busy = false;
+  }
+
+  function renderCalls(root) {
+    if (!CL.pass) {
+      const pass = h('input', { type: 'password', id: 'clPass', autocomplete: 'off' });
+      const go = async () => {
+        if (!pass.value) return; CL.pass = pass.value; CL.keys.clear();
+        btn.disabled = true; btn.textContent = 'Unlocking…';
+        try { await clLoad(); } catch (e) { clLock(); btn.disabled = false; btn.textContent = 'Unlock'; toast(e.message === 'wrong-passphrase' ? 'Wrong passphrase.' : e.message, 'bad'); return; }
+        renderTab();
+        clearInterval(CL.timer); CL.timer = setInterval(() => { if (CL.pass && S.tab === 'calls' && !document.hidden) clRefresh(true); }, 60000);
+      };
+      const btn = h('button', { class: 'btn primary', type: 'button', onclick: go }, 'Unlock');
+      pass.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+      root.append(h('div', { class: 'card', style: 'max-width:420px' },
+        h('b', {}, 'Calls'), h('p', { class: 'muted small' }, 'The call log is encrypted on your phone. Enter the call log passphrase to open it. It is never saved.'),
+        h('label', { class: 'field' }, 'Call log passphrase', pass), h('div', { class: 'mt' }, btn)));
+      return;
+    }
+
+    const minsIn = h('input', { type: 'number', min: '5', max: '720', placeholder: 'Minutes', id: 'clMins', style: 'max-width:110px' });
+    const reply = h('textarea', { id: 'clReply', rows: '2', maxlength: '300', placeholder: 'Optional reply callers get, e.g. "I am busy right now, I will call you back soon." Leave empty for the default message.' });
+    const presets = ['I am in a meeting. I will call you back soon.', 'I am driving. Please text me and I will reply.', 'I am busy at work. Please call after some time.'];
+    const busy = (m) => { const msg = reply.value.trim(); const o = { c: 'busy', m }; if (msg) o.msg = msg; clSend(o, 'Sent: handle calls for ' + (m >= 60 ? m / 60 + ' h' : m + ' min') + (msg ? ' with your custom reply.' : '.')); };
+
+    const to = h('input', { type: 'text', id: 'clTo', inputmode: 'tel', placeholder: 'Phone number, e.g. +919876543210', autocomplete: 'off' });
+    const text = h('textarea', { id: 'clText', rows: '3', maxlength: '480', placeholder: 'Text to send from your phone' });
+    const sendSms = async () => {
+      const n = to.value.replace(/[\s-]/g, ''), t = text.value.trim();
+      if (!/^\+?\d{5,15}$/.test(n)) { toast('Enter a valid phone number.', 'bad'); return; }
+      if (!t) { toast('Write the text first.', 'bad'); return; }
+      if (!confirm('Send this text from your phone to ' + n + '?\n\n' + t)) return;
+      if (await clSend({ c: 'sms', to: n, text: t }, 'Sent: text to ' + n + '.')) text.value = '';
+    };
+
+    root.append(
+      h('div', { class: 'row gap wrap', style: 'margin-bottom:12px' },
+        h('b', {}, 'Calls'), h('span', { class: 'muted small', id: 'clStatus' }, 'Updated ' + clTime(Date.now())), h('span', { class: 'sp' }),
+        h('button', { class: 'btn tiny', type: 'button', onclick: () => clRefresh(false) }, 'Refresh'),
+        h('button', { class: 'btn tiny', type: 'button', onclick: () => { clLock(); renderTab(); } }, 'Lock')),
+      h('div', { class: 'card' },
+        h('b', {}, 'Handle calls'),
+        h('div', { class: 'row gap wrap mt' },
+          [30, 60, 120, 240].map((m) => h('button', { class: 'btn', type: 'button', onclick: () => busy(m) }, m < 60 ? m + ' min' : m / 60 + (m === 60 ? ' hour' : ' hours'))),
+          minsIn, h('button', { class: 'btn', type: 'button', onclick: () => { const m = Math.round(Number(minsIn.value)); if (!(m >= 5 && m <= 720)) { toast('Enter 5 to 720 minutes.', 'bad'); return; } busy(m); } }, 'Go'),
+          h('button', { class: 'btn danger', type: 'button', onclick: () => clSend({ c: 'stop' }, 'Sent: back to normal.') }, 'I’m back')),
+        h('label', { class: 'field' }, 'Custom reply for callers (used by the buttons above)', reply),
+        h('div', { class: 'row gap wrap', style: 'margin-top:6px' }, presets.map((p) => h('button', { class: 'btn tiny ghost', type: 'button', onclick: () => { reply.value = p; } }, p.split('.')[0])))),
+      h('div', { class: 'card' },
+        h('b', {}, 'Send a text from your phone'),
+        h('label', { class: 'field' }, 'To', to), h('label', { class: 'field' }, 'Message', text),
+        h('div', { class: 'mt' }, h('button', { class: 'btn primary', type: 'button', onclick: sendSms }, 'Send text')),
+        h('p', { class: 'muted small' }, 'Goes through your phone’s SIM, so normal SMS charges apply. Tap “Text” on any call below to fill the number.')),
+      h('div', { id: 'clDyn' }),
+      h('div', { style: 'text-align:center;margin-top:14px' }, h('button', { class: 'btn tiny danger', type: 'button', onclick: async () => {
+        if (!CL.ids.length || !confirm('Delete all ' + CL.ids.length + ' log entries? This cannot be undone.')) return;
+        try { await NIR8Backend.callsDelete(CL.ids); await clRefresh(false); } catch { toast('Delete failed.', 'bad'); }
+      } }, 'Delete all logs')));
+    clPaint();
+  }
+
   /* ───────── session ───────── */
   function resetIdle() { clearTimeout(idleTimer); idleTimer = setTimeout(() => { toast('Signed out after 15 minutes of inactivity.'); NIR8Backend.signOut(); }, IDLE_MS); }
   async function startApp() {
@@ -1461,7 +1641,7 @@ table.btable { border-collapse:collapse; width:100%; min-width:760px; }
     S.cfg = C.sanitizeConfig(cfg); S.pubText = JSON.stringify(S.cfg); S.cur = S.pubText; S.undo = []; S.redo = []; S.sel = S.cfg.products.length ? 0 : 'manual'; S.tab = 'products';
     renderTabs(); renderTab(); status();
   }
-  function endApp() { clearTimeout(idleTimer); $('appView').hidden = true; $('loginView').hidden = false; $('loginPw').value = ''; S.cfg = null; }
+  function endApp() { clLock(); clearTimeout(idleTimer); $('appView').hidden = true; $('loginView').hidden = false; $('loginPw').value = ''; S.cfg = null; }
 
   async function doLogin() {
     const id = $('loginId').value.trim(), pw = $('loginPw').value, err = $('loginErr'), btn = $('loginBtn');
@@ -1500,10 +1680,10 @@ table.btable { border-collapse:collapse; width:100%; min-width:760px; }
 <script type="module">
 /* NIR8 admin — Firebase backend (same project + SDK as VAULT) */
 // Firebase is loaded safely: if the SDK is blocked/offline the page still works and shows a clear message
-let db = null, doc, getDoc, setDoc, loadError = null, auth = null, authMod = null;
+let db = null, doc, getDoc, setDoc, loadError = null, auth = null, authMod = null, fsMod = null;
 try {
   const appMod = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js');
-  const fsMod = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js');
+  fsMod = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js');
   ({ doc, getDoc, setDoc } = fsMod);
   authMod = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js');
   const app = appMod.initializeApp({
@@ -1593,6 +1773,25 @@ window.NIR8Backend = {
       if (!h || !h.items) return [];
       return typeof h.items === 'string' ? JSON.parse(h.items) : h.items;
     } catch { return []; }
+  },
+  // call log + phone control (encrypted on the phone; decrypted only in this page with the call-log passphrase)
+  async callsLoad() {
+    if (!db) throw new Error('Could not load Firebase. Check your connection and reload.');
+    let snap;
+    try { snap = await withTimeout(fsMod.getDocs(fsMod.query(fsMod.collection(db, 'calllogs'), fsMod.orderBy('ts', 'desc'), fsMod.limit(400))), 15000, 'calls'); }
+    catch (e) { throw new Error(friendly(e)); }
+    const logs = snap.docs.map((d) => Object.assign({ id: d.id }, d.data()));
+    let status = null;
+    try { const s = await withTimeout(getDoc(doc(db, 'status', 'phone')), 12000, 'status'); if (s.exists()) status = s.data(); } catch {}
+    return { logs, status };
+  },
+  async callsSend(salt, data) {
+    if (!signedIn) throw new Error('Please sign in again.');
+    await withTimeout(fsMod.addDoc(fsMod.collection(db, 'commands'), { ts: Date.now(), salt, data }), 12000, 'command');
+  },
+  async callsDelete(ids) {
+    if (!signedIn) throw new Error('Please sign in again.');
+    await Promise.all(ids.map((id) => fsMod.deleteDoc(doc(db, 'calllogs', id))));
   },
   async getSigning() { return await fsGet('signing'); },
   async setSigning(d) { if (!signedIn) throw new Error('Please sign in again.'); try { await fsSet('signing', d); } catch (e) { throw new Error(friendly(e)); } },
