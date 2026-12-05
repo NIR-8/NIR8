@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Call log</title>
+<style>
+:root{--bg:#f4f6f6;--card:#fff;--text:#1c2b2a;--muted:#5f6f6e;--line:#d5dddc;--pri:#00796b;--ok:#2e7d32;--bad:#c62828;--warn:#b26a00;--blue:#1565c0;--chip:#e0f2f1}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1514;--card:#16201f;--text:#e6efee;--muted:#93a3a1;--line:#2a3837;--pri:#4db6ac;--ok:#81c784;--bad:#ef9a9a;--warn:#ffcc80;--blue:#90caf9;--chip:#1d2e2c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:640px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:6px 0 2px}
+.sub{color:var(--muted);font-size:13px;margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:0 0 12px}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+input{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font:inherit}
+button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--pri);background:var(--card);color:var(--pri);padding:9px 14px}
+button.primary{background:var(--pri);color:#fff;width:100%;margin-top:14px;padding:12px}
+button.small{padding:6px 12px;font-size:13px}
+button.danger{border-color:var(--bad);color:var(--bad)}
+.msg{color:var(--bad);font-size:13px;min-height:18px;margin-top:10px}
+.bar{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+.chip{background:var(--chip);border-radius:999px;padding:5px 12px;font-size:13px}
+.day{font-size:13px;color:var(--muted);margin:16px 2px 6px;text-transform:uppercase;letter-spacing:.04em}
+.call .top{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.who{font-weight:600;word-break:break-word}
+.time{color:var(--muted);font-size:13px;white-space:nowrap}
+.badge{display:inline-block;font-size:12px;border-radius:999px;padding:2px 10px;margin-top:6px;border:1px solid currentColor}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}.blue{color:var(--blue)}.muted{color:var(--muted)}
+.lines{margin:6px 0 0;padding:0;list-style:none;color:var(--muted);font-size:13px}
+.empty{color:var(--muted);text-align:center;padding:26px 0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1>Call log</h1>
+  <p class="sub">Encrypted on your phone. Only your passphrase can open it.</p>
+
+  <form id="login" class="card" autocomplete="off">
+    <label for="email">Admin email</label>
+    <input id="email" type="email" value="tvk.manojkumar15@gmail.com" required>
+    <label for="pw">Admin password</label>
+    <input id="pw" type="password" autocomplete="current-password" required>
+    <label for="pass">Call log passphrase</label>
+    <input id="pass" type="password" autocomplete="off" required>
+    <button class="primary" type="submit">Unlock</button>
+    <div class="msg" id="loginMsg"></div>
+  </form>
+
+  <section id="app" hidden>
+    <div class="bar">
+      <span class="sub" id="status" style="margin:0"></span>
+      <span>
+        <button class="small" id="refresh" type="button">Refresh</button>
+        <button class="small" id="lock" type="button">Lock</button>
+      </span>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div id="feed"></div>
+    <div style="margin-top:18px;text-align:center"><button class="small danger" id="clear" type="button">Delete all logs</button></div>
+  </section>
+</main>
+
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import { getAuth, signInWithEmailAndPassword, signOut, setPersistence, browserSessionPersistence } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import { getFirestore, collection, query, orderBy, limit, getDocs, deleteDoc, doc } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+
+const app = initializeApp({
+  apiKey: 'AIzaSyAF1nxXeZhz7LvWpQFTnFYNifuZII_R-mE',
+  authDomain: 'onekey-5067d.firebaseapp.com',
+  projectId: 'onekey-5067d'
+});
+const auth = getAuth(app), db = getFirestore(app);
+setPersistence(auth, browserSessionPersistence).catch(() => {});
+
+const $ = id => document.getElementById(id);
+const ENC = new TextEncoder(), DEC = new TextDecoder(), ITER = 600000;
+let PASS = '', IDS = [];
+const keys = new Map();   // salt -> derived key (one slow derivation per salt)
+
+const fromB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+function keyFor(salt) {
+  if (!keys.has(salt)) keys.set(salt, (async () => {
+    const raw = await crypto.subtle.importKey('raw', ENC.encode(PASS), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: fromB64(salt), iterations: ITER, hash: 'SHA-256' },
+      raw, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  })());
+  return keys.get(salt);
+}
+async function decrypt(salt, b64) {
+  const buf = fromB64(b64), key = await keyFor(salt);
+  const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, key, buf.slice(12));
+  return JSON.parse(DEC.decode(pt));
+}
+
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+function outcome(txt) {
+  const t = txt.toLowerCase();
+  if (/answered/.test(t)) return ['Answered', 'ok'];
+  if (/rang normally/.test(t)) return ['Rang through', 'muted'];
+  if (/busy mode/.test(t)) return ['Texted', 'blue'];
+  if (/rang out silently/.test(t)) return ['Silenced', 'warn'];
+  if (/declined/.test(t)) return ['Declined', 'bad'];
+  if (/texted|asked who/.test(t)) return ['Texted', 'blue'];
+  if (/asking you/.test(t)) return ['Asked you', 'warn'];
+  return ['Event', 'muted'];
+}
+
+// rows are oldest first; a call starts at "Incoming call from ..." and collects the lines after it
+function group(rows) {
+  const cards = []; let cur = null;
+  for (const r of rows) {
+    const line = String(r.l || '');
+    if (/^Incoming call from /.test(line)) {
+      cur = { t: r.t, last: r.t, title: line.replace('Incoming call from ', ''), lines: [], call: true };
+      cards.push(cur);
+    } else if (cur && cur.call && r.t - cur.last < 10 * 60e3) {
+      cur.lines.push(line.replace(/^\s*->\s*/, '').replace(/^\s*!\s*/, 'Warning: ')); cur.last = r.t;
+    } else {
+      cur = { t: r.t, last: r.t, title: line.trim(), lines: [], call: false };
+      cards.push(cur);
+    }
+  }
+  return cards.reverse();
+}
+
+function dayLabel(t) {
+  const d = new Date(t), n = new Date();
+  const same = (a, b) => a.toDateString() === b.toDateString();
+  if (same(d, n)) return 'Today';
+  const y = new Date(n); y.setDate(n.getDate() - 1);
+  if (same(d, y)) return 'Yesterday';
+  return d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
+}
+
+function render(rows) {
+  const cards = group(rows), feed = $('feed'), chips = $('chips');
+  feed.replaceChildren(); chips.replaceChildren();
+  const today = cards.filter(c => c.call && dayLabel(c.t) === 'Today');
+  const count = re => today.filter(c => re.test((c.title + ' ' + c.lines.join(' ')).toLowerCase())).length;
+  for (const [txt, n] of [['Calls today', today.length], ['Answered', count(/answered/)], ['Declined', count(/declined/)], ['Texted', count(/texted|asked who/)]]) {
+    chips.append(el('span', 'chip', txt + ': ' + n));
+  }
+  if (!cards.length) { feed.append(el('div', 'empty', 'No calls yet.')); return; }
+  let day = '';
+  for (const c of cards) {
+    const dl = dayLabel(c.t);
+    if (dl !== day) { day = dl; feed.append(el('div', 'day', dl)); }
+    const card = el('div', 'card call');
+    const top = el('div', 'top');
+    top.append(el('span', 'who', c.title), el('span', 'time', new Date(c.t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })));
+    card.append(top);
+    if (c.call) {
+      const [label, cls] = outcome(c.lines.join(' '));
+      card.append(el('span', 'badge ' + cls, label));
+    }
+    if (c.lines.length) { const ul = el('ul', 'lines'); for (const l of c.lines) ul.append(el('li', null, l)); card.append(ul); }
+    feed.append(card);
+  }
+}
+
+async function load() {
+  $('status').textContent = 'Loading...';
+  const snap = await getDocs(query(collection(db, 'calllogs'), orderBy('ts', 'desc'), limit(400)));
+  IDS = snap.docs.map(d => d.id);
+  const rows = []; let bad = 0;
+  for (const d of snap.docs) {
+    const x = d.data();
+    try { const p = await decrypt(x.salt, x.data); rows.push({ t: p.t || x.ts, l: p.l }); } catch (e) { bad++; }
+  }
+  if (snap.size && bad === snap.size) throw new Error('wrong-passphrase');
+  rows.sort((a, b) => a.t - b.t);
+  render(rows);
+  $('status').textContent = 'Updated ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
+
+function lockUp(message) {
+  PASS = ''; IDS = []; keys.clear();
+  signOut(auth).catch(() => {});
+  $('app').hidden = true; $('login').hidden = false;
+  $('feed').replaceChildren(); $('pass').value = ''; $('pw').value = '';
+  $('loginMsg').textContent = message || '';
+}
+
+$('login').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  $('loginMsg').textContent = 'Signing in...';
+  try { await signInWithEmailAndPassword(auth, $('email').value.trim(), $('pw').value); }
+  catch (e) { $('loginMsg').textContent = 'Wrong email or password.'; return; }
+  PASS = $('pass').value;
+  try { await load(); }
+  catch (e) {
+    lockUp(e.message === 'wrong-passphrase' ? 'Wrong passphrase.' :
+           (e.code === 'permission-denied' ? 'This account is not allowed to read the call log. Publish the new Firestore rules.' : 'Could not load the log.'));
+    return;
+  }
+  $('login').hidden = true; $('app').hidden = false; $('loginMsg').textContent = '';
+});
+
+$('refresh').addEventListener('click', () => load().catch(() => { $('status').textContent = 'Refresh failed'; }));
+$('lock').addEventListener('click', () => lockUp(''));
+$('clear').addEventListener('click', async () => {
+  if (!IDS.length || !confirm('Delete all ' + IDS.length + ' log entries? This cannot be undone.')) return;
+  try { await Promise.all(IDS.map(id => deleteDoc(doc(db, 'calllogs', id)))); await load(); }
+  catch (e) { $('status').textContent = 'Delete failed'; }
+});
+setInterval(() => { if (PASS && !document.hidden) load().catch(() => {}); }, 60000);
+</script>
+</body>
+</html>

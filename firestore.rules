@@ -5,6 +5,8 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     // Admin: the Email/Password account you created in Firebase Authentication.
     function isAdmin() { return signedIn() && request.auth.token.email == 'tvk.manojkumar15@gmail.com'; }
+    // Phone: the account the Pickup app signs in with (Email/Password user phone@calls.nir8.invalid). It can only ADD call-log entries.
+    function isPhone() { return signedIn() && request.auth.token.email == 'phone@calls.nir8.invalid'; }
     // Vault owner: sign-in account "<username>@vault.nir8.invalid" may only touch vaults/<username>
     function ownsVault(u) { return signedIn() && request.auth.token.email == u + '@vault.nir8.invalid'; }
 
@@ -33,6 +35,16 @@ service cloud.firestore {
         && request.resource.data.verifyToken is string
         && request.resource.data.entries is list
         && request.resource.data.entries.size() <= 500;
+    }
+
+    // Call log (encrypted on the phone): the phone may add entries, only the admin can read or delete them.
+    match /calllogs/{id} {
+      allow create: if isPhone()
+        && request.resource.data.keys().hasOnly(['ts', 'salt', 'data'])
+        && request.resource.data.ts is int
+        && request.resource.data.salt is string && request.resource.data.salt.size() < 40
+        && request.resource.data.data is string && request.resource.data.data.size() < 4000;
+      allow read, delete: if isAdmin();
     }
 
     // everything else is closed
