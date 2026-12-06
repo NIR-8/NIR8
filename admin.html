@@ -1553,7 +1553,7 @@ textarea { width:100%; padding:9px 10px; border:1px solid var(--inp); border-rad
     try {
       obj.t = Date.now(); await NIR8Backend.callsSend(CL.salt, await clEnc(obj));
       CL.sent.unshift({ t: obj.t, label: ok.replace(/^Sent: /, '').replace(/\.$/, '') }); CL.sent = CL.sent.slice(0, 6);
-      toast(ok + ' Waiting for the phone: it checks in every 2 to 10 minutes.', 'ok'); if (S.tab === 'calls') clPaint(); return true;
+      toast(ok + (CL.st && CL.st.live ? ' Waiting for the phone (instant mode, a few seconds).' : ' Waiting for the phone: it checks in every 2 to 10 minutes.'), 'ok'); if (S.tab === 'calls') clPaint(); return true;
     } catch (e) {
       const m = (e && (e.code || e.message)) || '';
       toast(/permission/i.test(m) ? 'Firestore refused the command. Publish the latest firestore.rules (the commands size limit was raised).' : 'Could not send: ' + ((e && e.message) || e), 'bad');
@@ -1571,6 +1571,7 @@ textarea { width:100%; padding:9px 10px; border:1px solid var(--inp); border-rad
       const mins = Math.max(0, Math.round((Date.now() - st.t) / 60000)), stale = mins > 20, handling = st.busy > Date.now();
       const bits = [h('b', { class: stale ? 'cl-bad' : 'cl-ok' }, stale ? 'Phone not checking in' : 'Phone online'), ' · ' + (mins < 1 ? 'just now' : mins + ' min ago')];
       if (st.bat >= 0) bits.push(' · Battery ' + st.bat + '%' + (st.chg ? ' (charging)' : ''));
+      bits.push(st.live ? ' · Instant commands on' : ' · Commands every few minutes');
       bits.push(' · ' + (handling ? 'Handling calls until ' + clTime(st.busy) : 'Normal call handling'));
       const warn = [];
       if (stale) warn.push('No check-in for ' + mins + ' min. The phone may be off, offline, or the app was stopped.');
