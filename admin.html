@@ -1572,6 +1572,7 @@ textarea { width:100%; padding:9px 10px; border:1px solid var(--inp); border-rad
       const bits = [h('b', { class: stale ? 'cl-bad' : 'cl-ok' }, stale ? 'Phone not checking in' : 'Phone online'), ' · ' + (mins < 1 ? 'just now' : mins + ' min ago')];
       if (st.bat >= 0) bits.push(' · Battery ' + st.bat + '%' + (st.chg ? ' (charging)' : ''));
       bits.push(st.live ? ' · Instant commands on' : ' · Commands every few minutes');
+      if (st.pd) bits.push(' · Phone command check: ' + st.pd);
       bits.push(' · ' + (handling ? 'Handling calls until ' + clTime(st.busy) : 'Normal call handling'));
       const warn = [];
       if (stale) warn.push('No check-in for ' + mins + ' min. The phone may be off, offline, or the app was stopped.');
