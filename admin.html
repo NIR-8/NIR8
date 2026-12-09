@@ -1485,12 +1485,17 @@ textarea { width:100%; padding:9px 10px; border:1px solid var(--inp); border-rad
   // logs and status are applied separately so live snapshots and the manual refresh share the same code
   async function clApplyLogs(logs) {
     const rows = []; let bad = 0, salt = '';
-    const prev = new Set(CL.ids), fresh = [];
-    CL.ids = logs.map((l) => l.id);
+    const prev = new Set(CL.ids), fresh = [], old = [], cut = Date.now() - 6 * 86400e3;
     for (const d of logs) {
-      try { const p = await clDec(d.salt, d.data); rows.push({ t: p.t || d.ts, l: p.l }); if (!salt) salt = d.salt; if (prev.size && !prev.has(d.id)) fresh.push(String(p.l || '')); } catch { bad++; }
+      try {
+        const p = await clDec(d.salt, d.data); if (!salt) salt = d.salt;
+        if ((p.t || d.ts) < cut) { old.push(d.id); continue; }   // older than 6 days: removed below
+        rows.push({ t: p.t || d.ts, l: p.l }); if (prev.size && !prev.has(d.id)) fresh.push(String(p.l || ''));
+      } catch { bad++; }
     }
     if (logs.length && bad === logs.length) throw new Error('wrong-passphrase');
+    const oldSet = new Set(old); CL.ids = logs.filter((l) => !oldSet.has(l.id)).map((l) => l.id);
+    if (old.length) NIR8Backend.callsDelete(old).catch(() => {});   // only after the passphrase proved right
     rows.sort((a, b) => a.t - b.t); CL.rows = rows; CL.logSalt = salt; CL.salt = CL.stSalt || salt;
     const inc = fresh.find((l) => /^Incoming call from /.test(l));
     if (inc && S.tab === 'calls') toast('New call: ' + inc.replace('Incoming call from ', ''), 'ok');
@@ -1545,6 +1550,7 @@ textarea { width:100%; padding:9px 10px; border:1px solid var(--inp); border-rad
     if (d.toDateString() === y.toDateString()) return 'Yesterday';
     return d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
   }
+  const clDayHead = (t) => { const d = new Date(t), full = d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }), r = clDay(t); return r === 'Today' || r === 'Yesterday' ? r + ' · ' + full : full; };
   const clTime = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   function clNumber(title) { const m = String(title).match(/\+?\d[\d\s-]{5,}\d/); return m ? m[0].replace(/[\s-]/g, '') : ''; }
 
@@ -1574,6 +1580,8 @@ textarea { width:100%; padding:9px 10px; border:1px solid var(--inp); border-rad
       bits.push(st.live ? ' · Instant commands on' : ' · Commands every few minutes');
       if (st.pd) bits.push(' · Phone command check: ' + st.pd);
       bits.push(' · ' + (handling ? 'Handling calls until ' + clTime(st.busy) : 'Normal call handling'));
+      if (st.rg === 0 || st.rg === 1 || st.rg === 2) bits.push(' · Ringer: ' + ['silent', 'vibrate', 'normal'][st.rg]);
+      if (st.off) bits.push(' · Offline mode ON');
       const warn = [];
       if (stale) warn.push('No check-in for ' + mins + ' min. The phone may be off, offline, or the app was stopped.');
       if (!st.on) warn.push('Pickup is switched OFF in the app.');
@@ -1600,9 +1608,11 @@ textarea { width:100%; padding:9px 10px; border:1px solid var(--inp); border-rad
     const q = CL.q.trim().toLowerCase();
     const shown = cards.filter((c) => (!q || (c.title + ' ' + c.lines.join(' ')).toLowerCase().includes(q)) && (!CL.f || (c.call && clOutcome(c.lines.join(' '))[0] === CL.f)));
     if (!shown.length) { box.append(h('div', { class: 'muted', style: 'text-align:center;padding:22px 0' }, 'Nothing matches.')); return; }
-    let day = '';
+    let day = ''; const perDay = {};
+    shown.forEach((c) => { if (c.call) { const k = new Date(c.t).toDateString(); perDay[k] = (perDay[k] || 0) + 1; } });
     shown.forEach((c) => {
-      const dl = clDay(c.t); if (dl !== day) { day = dl; box.append(h('div', { class: 'cl-day' }, dl)); }
+      const dk = new Date(c.t).toDateString();
+      if (dk !== day) { day = dk; box.append(h('div', { class: 'cl-day' }, clDayHead(c.t), h('span', { class: 'muted small' }, ' · ' + (perDay[dk] || 0) + (perDay[dk] === 1 ? ' call' : ' calls')))); }
       const num = c.call ? clNumber(c.title) : '';
       const top = h('div', { class: 'cl-top' }, h('b', {}, c.title), h('span', { class: 'sp' }), h('span', { class: 'muted small' }, clTime(c.t)));
       if (c.call) { const [label, cls] = clOutcome(c.lines.join(' ')); top.append(h('span', { class: 'cl-badge cl-' + cls }, label)); }
@@ -1671,6 +1681,13 @@ textarea { width:100%; padding:9px 10px; border:1px solid var(--inp); border-rad
         h('label', { class: 'field' }, 'Custom reply for callers (used by the buttons above)', reply),
         h('div', { class: 'row gap wrap', style: 'margin-top:6px' }, presets.map((p) => h('button', { class: 'btn tiny ghost', type: 'button', onclick: () => { reply.value = p; } }, p.split('.')[0])))),
       h('div', { class: 'card' },
+        h('b', {}, 'Phone controls'),
+        h('div', { class: 'muted small' }, 'Ringer mode. Silent needs Do Not Disturb access for Pickup on the phone, otherwise the phone uses vibrate.'),
+        h('div', { class: 'row gap wrap mt' },
+          [['normal', 'Normal'], ['vibrate', 'Vibrate'], ['silent', 'Silent']].map(([m, l]) => h('button', { class: 'btn', type: 'button', onclick: () => clSend({ c: 'ringer', mode: m }, 'Sent: ringer ' + m + '.') }, l))),
+        h('div', { class: 'muted small', style: 'margin-top:12px' }, 'Offline mode stops the phone listening to this website, so it can only be turned back off on the phone (widget, quick-settings tile or the app).'),
+        h('div', { class: 'mt' }, h('button', { class: 'btn danger', type: 'button', onclick: () => { if (confirm('Switch Pickup offline?\n\nThe phone will stop listening to this website. You must turn offline mode off on the phone itself.')) clSend({ c: 'offline' }, 'Sent: go offline.'); } }, 'Go offline'))),
+      h('div', { class: 'card' },
         h('b', {}, 'Send a text from your phone'),
         h('label', { class: 'field' }, 'To', to), h('label', { class: 'field' }, 'Message', text),
         h('div', { class: 'mt' }, h('button', { class: 'btn primary', type: 'button', onclick: sendSms }, 'Send text')),
@@ -1680,7 +1697,7 @@ textarea { width:100%; padding:9px 10px; border:1px solid var(--inp); border-rad
         h('select', { style: 'max-width:150px', onchange: (e) => { CL.f = e.target.value; clPaint(); } },
           [['', 'All outcomes'], ['Answered', 'Answered'], ['Declined', 'Declined'], ['Texted', 'Texted'], ['Rang through', 'Rang through'], ['Silenced', 'Silenced']].map(([v, t]) => h('option', Object.assign({ value: v }, CL.f === v ? { selected: '' } : {}), t)))),
       h('div', { id: 'clDyn' }),
-      h('div', { style: 'text-align:center;margin-top:14px' }, h('button', { class: 'btn tiny danger', type: 'button', onclick: async () => {
+      h('div', { style: 'text-align:center;margin-top:14px' }, h('div', { class: 'muted small', style: 'margin-bottom:8px' }, 'Logs older than 6 days are deleted automatically.'), h('button', { class: 'btn tiny danger', type: 'button', onclick: async () => {
         if (!CL.ids.length || !confirm('Delete all ' + CL.ids.length + ' log entries? This cannot be undone.')) return;
         try { await NIR8Backend.callsDelete(CL.ids); await clRefresh(false); } catch { toast('Delete failed.', 'bad'); }
       } }, 'Delete all logs')));
