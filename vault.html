@@ -805,9 +805,13 @@ async function dec(b64,key){
 // encryption key, so Firebase never sees the master password or anything that decrypts the vault.
 const AUTH_SUFFIX='@vault.nir8.invalid';
 const emailFor=u=>u+AUTH_SUFFIX;
-async function deriveAuthPw(pw,u){
+// ver 1 = original (310k iterations); ver 2 = 600k iterations with its own salt label. Existing accounts are
+// upgraded to ver 2 automatically at their next login. The salt must stay deterministic (it is needed before sign-in).
+let AUTH_VER=2;
+async function deriveAuthPw(pw,u,ver=2){
   const raw=await crypto.subtle.importKey('raw',ENC.encode(pw),{name:'PBKDF2'},false,['deriveBits']);
-  const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:ENC.encode('nir8-vault-auth:'+u),iterations:KDF_OLD,hash:'SHA-256'},raw,256);
+  const salt=ver===1?'nir8-vault-auth:'+u:'nir8-vault-auth2:'+u;
+  const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:ENC.encode(salt),iterations:ver===1?KDF_OLD:KDF_NEW,hash:'SHA-256'},raw,256);
   return btoa(String.fromCharCode(...new Uint8Array(bits)));
 }
 const toB64  = a => btoa(String.fromCharCode(...a));
@@ -1050,12 +1054,22 @@ window.login=async()=>{
   busy('loginBtn',true,'Unlocking…');
   try{
     const authPw=await deriveAuthPw(p,u);
+    AUTH_VER=2;
     try{ await signInWithEmailAndPassword(auth,emailFor(u),authPw); }
     catch(ae){
       const bad=['auth/invalid-credential','auth/user-not-found','auth/wrong-password','auth/invalid-login-credentials'];
       if(ae.code==='auth/too-many-requests')return toast('Too many attempts — wait a few minutes and try again');
       if(!bad.includes(ae.code))return toast(friendlyErr(ae));
-      if(!(await migrateLegacy(u,p,authPw)))return toast('Wrong username or password');
+      // maybe an account still on the original (310k) sign-in secret: sign in with it, then upgrade it
+      let upgraded=false;
+      try{
+        await signInWithEmailAndPassword(auth,emailFor(u),await deriveAuthPw(p,u,1));
+        upgraded=true; AUTH_VER=1;
+        try{ await updatePassword(auth.currentUser,authPw); AUTH_VER=2; }catch(ue){ console.warn('sign-in upgrade deferred',ue); }
+      }catch(ae2){
+        if(ae2.code==='auth/too-many-requests')return toast('Too many attempts — wait a few minutes and try again');
+      }
+      if(!upgraded && !(await migrateLegacy(u,p,authPw)))return toast('Wrong username or password');
     }
     let data;
     try{ data=await fsGet(u); }
@@ -1089,6 +1103,7 @@ window.login=async()=>{
 // ── LOGOUT ────────────────────────────────────────────────
 window.logout=()=>{
   if(unsub){unsub();unsub=null;} stopLock();
+  if(window.__clipT){ clearTimeout(window.__clipT); navigator.clipboard.writeText('').catch(()=>{}); window.__clipT=null; }
   signOut(auth).catch(()=>{});
   U=null;KEY=null;cached=[];
   $('lPass').value='';
@@ -1192,7 +1207,7 @@ window.render=async()=>{
         <div class="euser">${esc(e._u)}</div>
       </div>
       <div class="emeta">
-        ${e.category?`<span class="ecat-badge">${catLabels[e.category]||e.category}</span>`:''}
+        ${e.category?`<span class="ecat-badge">${esc(catLabels[e.category]||String(e.category))}</span>`:''}
         ${dL!==null?`<div class="eage"><span class="agedot ${lvl}"></span><span class="agetxt ${lvl}">${ageStr}</span></div>`:''}
       </div>
       <div class="eacts">
@@ -1314,7 +1329,10 @@ window.confirmDel=async()=>{
 // ── ENTRY ACTIONS ─────────────────────────────────────────
 window.copyPw=async id=>{
   const e=cached.find(x=>x.id===id); if(!e)return;
-  try{ await navigator.clipboard.writeText(await dec(e.pass,KEY)); toast('Password copied 📋'); }
+  try{
+    await navigator.clipboard.writeText(await dec(e.pass,KEY)); toast('Password copied — clears in 30s 📋');
+    clearTimeout(window.__clipT); window.__clipT=setTimeout(()=>{ navigator.clipboard.writeText('').catch(()=>{}); },30000);
+  }
   catch{ toast('Copy failed — use HTTPS'); }
 };
 
@@ -1548,7 +1566,7 @@ window.changePw=async()=>{
     try{ if(await dec(fresh.verifyToken,oldKey)!=='VAULT_OK')throw 0; }
     catch{ return toast('Current password is incorrect'); }
     // fresh sign-in proof is required by Firebase before the sign-in secret can change
-    await reauthenticateWithCredential(auth.currentUser,EmailAuthProvider.credential(emailFor(U),await deriveAuthPw(cur,U)));
+    await reauthenticateWithCredential(auth.currentUser,EmailAuthProvider.credential(emailFor(U),await deriveAuthPw(cur,U,AUTH_VER)));
     const newSalt=crypto.getRandomValues(new Uint8Array(16));
     const newKey=await deriveKey(nw,newSalt,KDF_NEW);
     const newToken=await enc('VAULT_OK',newKey);
@@ -1565,7 +1583,7 @@ window.changePw=async()=>{
       }catch{return e;}
     }));
     await fsSet(U,{salt:toB64(newSalt),iter:KDF_NEW,verifyToken:newToken,entries,authBound:true,updatedAt:Date.now()});
-    try{ await updatePassword(auth.currentUser,await deriveAuthPw(nw,U)); }
+    try{ await updatePassword(auth.currentUser,await deriveAuthPw(nw,U,2)); AUTH_VER=2; }
     catch(pe){ await fsSet(U,fresh); throw new Error('Could not update sign-in; nothing was changed. '+(pe.message||'')); }
     KEY=newKey; closeCvp(); sync('synced');
     toast('Vault password updated 🔐');
@@ -1587,7 +1605,7 @@ window.delAcct=async()=>{
     const k=await deriveKey(pw,fromB64(fresh.salt),fresh.iter||KDF_OLD);
     try{ if(await dec(fresh.verifyToken,k)!=='VAULT_OK')throw 0; }
     catch{ return toast('Password is incorrect — deletion cancelled'); }
-    await reauthenticateWithCredential(auth.currentUser,EmailAuthProvider.credential(emailFor(U),await deriveAuthPw(pw,U)));
+    await reauthenticateWithCredential(auth.currentUser,EmailAuthProvider.credential(emailFor(U),await deriveAuthPw(pw,U,AUTH_VER)));
     if(unsub){unsub();unsub=null;} stopLock();
     await deleteDoc(doc(db,'vaults',U));
     try{ await deleteUser(auth.currentUser); }catch{ try{ await signOut(auth); }catch{} }

@@ -33,3 +33,10 @@ Because phones/MFA are not available, source edits are protected by a separate s
 3. From now on, publishing a source edit asks for the passphrase and signs the edit. `index.html` only applies edits whose signature verifies, so someone who steals the admin login cannot change the site code or the calculations.
 4. Adding/changing products, formulas, layout and options needs no signing; it works exactly as before.
 5. After you redeploy `index.html` with a new BUILD, older source edits no longer apply (re-make them in the editor).
+
+## Update notes (this release)
+- Vault sign-in secret now uses 600k PBKDF2 iterations. Existing users are upgraded automatically at their next login (no action needed).
+- Copied vault passwords are cleared from the clipboard after 30 seconds and when the vault locks.
+- Missing files added: icons, Inter fonts, favicon.ico, /.well-known/security.txt. The stale /calls rules were removed (call log lives in admin).
+- Bump `VERSION` in sw.js together with `BUILD` in index.html on every release.
+- Still to do in the Firebase console: once every vault shows `authBound: true`, delete the `!('authBound' in resource.data)` read clause in firestore.rules.
