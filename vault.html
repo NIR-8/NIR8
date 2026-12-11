@@ -1642,9 +1642,9 @@ function renderTab(){const root=$('callsRoot');root.textContent='';renderCalls(r
 
 const NIR8Backend={
  async callsLoad(){if(!hasAdminAccess())throw new Error('Administrator Vault account 232615 required');let snap;try{snap=await withTimeout(getDocs(query(collection(db,'calllogs'),orderBy('ts','desc'),limit(400))),15000,'calls')}catch(e){throw e}const logs=snap.docs.map(d=>Object.assign({id:d.id},d.data()));let status=null;try{const s=await withTimeout(getDoc(doc(db,'status','phone')),12000,'status');if(s.exists())status=s.data()}catch{}return{logs,status}},
- callsWatch(onLogs,onStatus,onError){if(!auth.currentUser||auth.currentUser.email!==ADMIN_EMAIL)throw new Error('Admin sign-in required');const u1=onSnapshot(query(collection(db,'calllogs'),orderBy('ts','desc'),limit(400)),s=>onLogs(s.docs.map(d=>Object.assign({id:d.id},d.data()))),onError);const u2=onSnapshot(doc(db,'status','phone'),s=>onStatus(s.exists()?s.data():null),()=>{});return()=>{u1();u2()}},
+ callsWatch(onLogs,onStatus,onError){if(!hasAdminAccess())throw new Error('Administrator Vault account 232615 required');const u1=onSnapshot(query(collection(db,'calllogs'),orderBy('ts','desc'),limit(400)),s=>onLogs(s.docs.map(d=>Object.assign({id:d.id},d.data()))),onError);const u2=onSnapshot(doc(db,'status','phone'),s=>onStatus(s.exists()?s.data():null),()=>{});return()=>{u1();u2()}},
  async callsSend(salt,data){if(!hasAdminAccess())throw new Error('Please sign in with Vault account 232615 again');await withTimeout(addDoc(collection(db,'commands'),{ts:Date.now(),salt,data}),12000,'command')},
- async callsDelete(ids){if(!auth.currentUser||auth.currentUser.email!==ADMIN_EMAIL)throw new Error('Please sign in again');await Promise.all(ids.map(id=>deleteDoc(doc(db,'calllogs',id))))}
+ async callsDelete(ids){if(!hasAdminAccess())throw new Error('Please sign in with Vault account 232615 again');await Promise.all(ids.map(id=>deleteDoc(doc(db,'calllogs',id))))}
 };
   /* ───────── CALLS ───────── */
   const CL = { pass: '', rows: [], ids: [], salt: '', st: null, keys: new Map(), busy: false, timer: null, sent: [], tick: 0, unsub: null, live: false, chain: Promise.resolve(), logSalt: '', stSalt: '', q: '', f: '' };
