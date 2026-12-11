@@ -278,10 +278,10 @@ select.sel option{background:#0e0e1c}
 /* ── TOOLBAR ── */
 .toolbar{
   padding:9px 20px;border-bottom:1px solid var(--b);
-  display:flex;align-items:center;gap:8px;flex-shrink:0;
+  display:flex;align-items:center;gap:8px;flex-shrink:0;min-width:0;flex-wrap:wrap;
   background:var(--glass);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);
 }
-.sbi{position:relative;flex:1}
+.sbi{position:relative;flex:1 1 180px;min-width:0}
 .sbi input{padding:8px 13px 8px 32px;width:100%}
 .sico{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:11px;pointer-events:none}
 .ssort{background:rgba(255,255,255,.04);border:1px solid var(--b);border-radius:var(--rs);color:var(--sub);font-family:var(--mono);font-size:11px;padding:7px 9px;cursor:pointer;outline:none;flex-shrink:0;transition:border-color .18s}
@@ -482,11 +482,19 @@ select.sel option{background:#0e0e1c}
 /* ══ RESPONSIVE ══ */
 @media(max-width:768px){
   .sidebar{display:none}
+  .toolbar{gap:7px;padding-top:8px;padding-bottom:8px}
+  .toolbar .sbi{flex:1 1 100%;min-width:100%}
+  .toolbar .ssort{flex:1 1 120px;min-width:0}
+  .toolbar .tbtn{flex:1 1 auto;min-width:0;text-align:center;padding-left:8px;padding-right:8px}
   .topbar,.toolbar,.ewrap,.mfooter{padding-left:14px;padding-right:14px}
   .emeta{display:none}
 }
 @media(max-width:480px){
   .stitle{font-size:26px}
+  .topbar{gap:8px;padding-left:10px;padding-right:10px}
+  .tb-r{gap:4px;min-width:0}
+  .toolbar .tbtn{font-size:10px;padding:8px 6px}
+  .toolbar .ssort{font-size:10px;padding:8px 6px}
   .tb-r .pill{display:none}
   .erow{padding:9px 10px;gap:9px}
   .eico{width:32px;height:32px;font-size:12px}
@@ -567,7 +575,7 @@ select.sel option{background:#0e0e1c}
       <div class="pill"><span class="sdot" id="sdot"></span><span id="slbl">synced</span></div>
       <div class="ltimer" id="ltimer">🔒 1:12</div>
       <button class="ib" id="themeBtn" onclick="toggleTheme()" title="Toggle dark / light mode">🌙</button>
-      <div class="uwrap">
+          <div class="uwrap">
         <span class="utag" id="utag" onclick="toggleUMenu()" title="Account menu"></span>
         <div class="umenu" id="umenu">
           <button onclick="closeUMenu();openChangePw()">🔑 Change Password</button>
