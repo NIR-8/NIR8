@@ -1,0 +1,51 @@
+name: Package Vault web app
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'vault.html'
+      - 'vault-admin.html'
+      - '.github/workflows/vault-web-artifact.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'vault.html'
+      - 'vault-admin.html'
+      - '.github/workflows/vault-web-artifact.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vault-web-artifact-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Package Vault web app
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Verify required web files
+        run: |
+          set -e
+          test -s vault.html
+          test -s vault-admin.html
+      - name: Create deployable web bundle
+        run: |
+          set -e
+          mkdir -p dist
+          cp vault.html vault-admin.html dist/
+          printf 'Repository: %s\\nCommit: %s\\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA" > dist/BUILD-INFO.txt
+          (cd dist && zip -r ../Vault-web-build.zip .)
+      - name: Upload Vault web artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Vault-web-build
+          path: Vault-web-build.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30

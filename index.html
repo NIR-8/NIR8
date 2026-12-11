@@ -1066,7 +1066,8 @@
 
     <div class="fab-container" id="fabContainer" role="navigation" aria-label="Other tools">
         <button type="button" class="fab theme-fab" id="themeFab" aria-label="Switch light or dark mode" title="Light / dark mode">☀️</button>
-        <a class="fab" href="/vault.html" target="_blank" rel="noopener noreferrer" aria-label="Vault" title="Vault">🔐</a>
+        <a class="fab" href="/vault.html" aria-label="Vault" title="Vault">🔐</a>
+        <a class="fab" href="/vault-admin.html" aria-label="Vault Admin" title="Vault Admin">🛡️</a>
         <a class="fab" href="anatomy" target="_blank" rel="noopener noreferrer" aria-label="3D Anatomy Explorer" title="3D Anatomy Explorer">🫀</a>
     </div>
 
@@ -1662,7 +1663,7 @@
             }
             return 'body>' + p.join('>');
         }
-        const BUILD = '2026-12-02i';
+        const BUILD = '2026-12-11a';
         // Page-source edits made in admin are only applied when they carry a valid ECDSA signature from the admin's
         // signing key. Paste the public key from admin -> Account -> Signing key here (between the quotes), then bump BUILD and redeploy.
         // Empty = remote source edits are disabled. A stolen admin login alone cannot change this file or forge a signature.

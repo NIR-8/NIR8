@@ -16,7 +16,7 @@ const PRECACHE = [
   '/icons/icon-192.png', '/icons/icon-512.png'
 ];
 const CACHE_FIRST = [/^\/assets\/fonts\//, /^\/assets\/js\/three\//, /^\/assets\/js\/anatomy-data\.js$/, /^\/assets\/js\/decimal\.min\.js$/];
-const NEVER = [/^\/admin(\.html)?$/, /^\/vault(\.html)?$/];
+const NEVER = [/^\/admin(\.html)?$/, /^\/vault(\.html)?$/, /^\/vault-admin\.html$/];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(

@@ -1,0 +1,53 @@
+name: Build Vault Android APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'vault-android/**'
+      - '.github/workflows/vault-android.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'vault-android/**'
+      - '.github/workflows/vault-android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vault-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build debug APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: ''
+      - name: Install Android platform
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build APK
+        run: gradle --project-dir vault-android --no-daemon :app:assembleDebug
+      - name: Upload Vault APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Vault-Android-debug
+          path: vault-android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
