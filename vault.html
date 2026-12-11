@@ -584,19 +584,8 @@ select.sel option{background:#0e0e1c}
       <div class="field"><label>Master Password</label><div class="iw"><input type="password" id="lPass" placeholder="your Vault master password" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()"/><button class="eye" onclick="vis('lPass')" tabindex="-1">👁</button></div></div>
       <button class="btn btn-p" id="loginBtn" onclick="login()">Unlock Vault</button>
       <button class="btn btn-g" onclick="go('regScreen')">Create a new Vault account</button>
-      <button class="btn btn-g" onclick="go('adminLoginScreen')">Administrator sign in →</button>
     </div>
-    <!-- ADMIN LOGIN -->
-    <div id="adminLoginScreen" class="screen">
-      <div class="logo"><span class="ldot"></span>VAULT ADMIN</div><div class="stitle">Administrator<br>sign in.</div>
-      <p class="ssub">Use the same administrator account as Pickup and Admin.</p>
-      <div class="notice">🔐 Restricted to tvk.manojkumar15@gmail.com. Regular Vault accounts retain their own login.</div>
-      <div class="field"><label>Administrator account</label><input type="text" value="tvk.manojkumar15@gmail.com" readonly autocomplete="username"/></div>
-      <div class="field"><label>Administrator Password</label><div class="iw"><input type="password" id="adminPass" placeholder="Firebase administrator password" autocomplete="current-password" onkeydown="if(event.key==='Enter')adminLogin()"/><button class="eye" onclick="vis('adminPass')" tabindex="-1">👁</button></div></div>
-      <div class="field" id="oldVaultField" style="display:none"><label>Old Vault Master Password — one-time migration only</label><div class="iw"><input type="password" id="oldVaultPw" placeholder="Current password for Vault user 232615" autocomplete="current-password" onkeydown="if(event.key==='Enter')adminLogin()"/><button class="eye" onclick="vis('oldVaultPw')" tabindex="-1">👁</button></div><p class="ssub" style="margin:8px 0 0">Your existing encrypted entries must be unlocked once before migration.</p></div>
-      <button class="btn btn-p" id="adminLoginBtn" onclick="adminLogin()">Sign in securely</button>
-      <button class="btn btn-g" onclick="go('userLoginScreen')">← Back to user login</button>
-    </div>
+
 
   </div>
 </div>
@@ -835,6 +824,8 @@ const db   = getFirestore(app);
 const auth = getAuth(app);
 const ADMIN_EMAIL='tvk.manojkumar15@gmail.com';
 const VAULT_ID='232615';
+const ADMIN_VAULT_EMAIL=VAULT_ID+'@vault.nir8.invalid';
+function hasAdminAccess(){return !!auth.currentUser && (auth.currentUser.email===ADMIN_EMAIL || auth.currentUser.email===ADMIN_VAULT_EMAIL);}
 setPersistence(auth, browserSessionPersistence).catch(()=>{});
 
 // ── CRYPTO — AES-256-GCM + PBKDF2 ───────────────────────
@@ -1093,73 +1084,6 @@ window.register=async()=>{
   finally{ busy('regBtn',false,'Create Vault'); }
 };
 
-// ── ADMIN LOGIN + ONE-TIME VAULT KEY MIGRATION ─────────────
-window.adminLogin=async()=>{
-  const adminPw=$('adminPass').value;
-  if(!adminPw)return toast('Enter your administrator password');
-  busy('adminLoginBtn',true,'Signing in…');
-  try{
-    await signInWithEmailAndPassword(auth,ADMIN_EMAIL,adminPw);
-    const data=await fsGet(VAULT_ID);
-    if(!data||!data.salt||!data.verifyToken||!Array.isArray(data.entries)){
-      await signOut(auth);
-      return toast('Vault data for user 232615 was not found or is incomplete.');
-    }
-    let key=null;
-    try{
-      key=await deriveKey(adminPw,fromB64(data.salt),data.iter||KDF_OLD);
-      if(await dec(data.verifyToken,key)!=='VAULT_OK')key=null;
-    }catch{key=null;}
-    if(!key){
-      const oldPw=$('oldVaultPw').value;
-      if(!oldPw){
-        $('oldVaultField').style.display='block';
-        toast('One-time migration required. Enter the old Vault master password below.');
-        return;
-      }
-      let oldKey;
-      try{
-        oldKey=await deriveKey(oldPw,fromB64(data.salt),data.iter||KDF_OLD);
-        if(await dec(data.verifyToken,oldKey)!=='VAULT_OK')throw new Error('wrong-old-vault-password');
-      }catch{
-        toast('Old Vault password is incorrect. Your existing data has not been changed.');
-        return;
-      }
-      const newSalt=crypto.getRandomValues(new Uint8Array(16));
-      const newKey=await deriveKey(adminPw,newSalt,KDF_NEW);
-      const migrated=await Promise.all(data.entries.map(async e=>{
-        const [name,user,pass]=await Promise.all([dec(e.name,oldKey),dec(e.user,oldKey),dec(e.pass,oldKey)]);
-        const url=e.url?await dec(e.url,oldKey):'';
-        const notes=e.notes?await dec(e.notes,oldKey):'';
-        const pwHistory=await Promise.all((e.pwHistory||[]).map(async h=>({pass:await enc(await dec(h.pass,oldKey),newKey),at:h.at})));
-        return {...e,name:await enc(name,newKey),user:await enc(user,newKey),pass:await enc(pass,newKey),
-          url:url?await enc(url,newKey):'',notes:notes?await enc(notes,newKey):'',pwHistory};
-      }));
-      const next={...data,salt:toB64(newSalt),iter:KDF_NEW,verifyToken:await enc('VAULT_OK',newKey),
-        entries:migrated,authBound:true,updatedAt:Date.now()};
-      await fsSet(VAULT_ID,next);
-      key=newKey;
-      toast('Vault data securely migrated to your administrator password.');
-    }
-    U=VAULT_ID;KEY=key;
-    $('callsBtn').style.display='';$('userAccountWrap').style.display='none';
-    $('adminPass').value='';$('oldVaultPw').value='';$('oldVaultField').style.display='none';
-    $('utag').textContent='ADMIN · '+VAULT_ID;
-    $('authWrap').style.display='none';$('authThemeBtn').style.display='none';
-    $('vault').classList.add('on');
-    startLock();
-    if(unsub)unsub();
-    unsub=onSnapshot(doc(db,'vaults',VAULT_ID),snap=>{
-      if(snap.exists()){cached=snap.data().entries||[];render();}
-      sync('synced');
-    },err=>{console.error(err);sync('error');});
-    addMissingSeedUrls();
-  }catch(e){
-    if(e.code==='auth/invalid-credential'||e.code==='auth/invalid-login-credentials')toast('Incorrect administrator email or password.');
-    else toast(friendlyErr(e));
-  }finally{busy('adminLoginBtn',false,'Sign in securely');}
-};
-
 // ── EXISTING USER LOGIN ──────────────────────────────────
 window.login=async()=>{
  const u=$('lUser').value.trim().toLowerCase(),p=$('lPass').value;
@@ -1183,7 +1107,7 @@ window.login=async()=>{
   let key;try{key=await deriveKey(p,fromB64(data.salt),data.iter||KDF_OLD);if(await dec(data.verifyToken,key)!=='VAULT_OK')throw 0;}
   catch{await signOut(auth);return toast('Wrong username or password');}
   if(!data.authBound){try{await fsSet(u,{...data,authBound:true,updatedAt:Date.now()});}catch(be){console.error('could not mark vault',be);}}
-  U=u;KEY=key;$('lPass').value='';$('utag').textContent=u;$('callsBtn').style.display='none';$('userAccountWrap').style.display='';
+  U=u;KEY=key;$('lPass').value='';$('utag').textContent=u;$('callsBtn').style.display=(u===VAULT_ID?'':'none');$('userAccountWrap').style.display='';
   $('authWrap').style.display='none';$('authThemeBtn').style.display='none';$('vault').classList.add('on');startLock();
   if(unsub)unsub();unsub=onSnapshot(doc(db,'vaults',u),snap=>{if(snap.exists()){cached=snap.data().entries||[];render();}sync('synced');},err=>{console.error(err);sync('error');});
   addMissingSeedUrls();
@@ -1198,7 +1122,6 @@ window.logout=()=>{
   signOut(auth).catch(()=>{});
   U=null;KEY=null;cached=[];
   $('userAccountWrap').style.display='';
-  $('adminPass').value='';$('oldVaultPw').value='';$('oldVaultField').style.display='none';
   $('callsPane').style.display='none';
   const body=document.querySelector('#vault .vbody');if(body)body.style.display='flex';
   $('vault').classList.remove('on');
@@ -1718,9 +1641,9 @@ function h(tag,attrs,...children){const e=document.createElement(tag);for(const 
 function renderTab(){const root=$('callsRoot');root.textContent='';renderCalls(root)}
 
 const NIR8Backend={
- async callsLoad(){if(!auth.currentUser||auth.currentUser.email!==ADMIN_EMAIL)throw new Error('Admin sign-in required');let snap;try{snap=await withTimeout(getDocs(query(collection(db,'calllogs'),orderBy('ts','desc'),limit(400))),15000,'calls')}catch(e){throw e}const logs=snap.docs.map(d=>Object.assign({id:d.id},d.data()));let status=null;try{const s=await withTimeout(getDoc(doc(db,'status','phone')),12000,'status');if(s.exists())status=s.data()}catch{}return{logs,status}},
+ async callsLoad(){if(!hasAdminAccess())throw new Error('Administrator Vault account 232615 required');let snap;try{snap=await withTimeout(getDocs(query(collection(db,'calllogs'),orderBy('ts','desc'),limit(400))),15000,'calls')}catch(e){throw e}const logs=snap.docs.map(d=>Object.assign({id:d.id},d.data()));let status=null;try{const s=await withTimeout(getDoc(doc(db,'status','phone')),12000,'status');if(s.exists())status=s.data()}catch{}return{logs,status}},
  callsWatch(onLogs,onStatus,onError){if(!auth.currentUser||auth.currentUser.email!==ADMIN_EMAIL)throw new Error('Admin sign-in required');const u1=onSnapshot(query(collection(db,'calllogs'),orderBy('ts','desc'),limit(400)),s=>onLogs(s.docs.map(d=>Object.assign({id:d.id},d.data()))),onError);const u2=onSnapshot(doc(db,'status','phone'),s=>onStatus(s.exists()?s.data():null),()=>{});return()=>{u1();u2()}},
- async callsSend(salt,data){if(!auth.currentUser||auth.currentUser.email!==ADMIN_EMAIL)throw new Error('Please sign in again');await withTimeout(addDoc(collection(db,'commands'),{ts:Date.now(),salt,data}),12000,'command')},
+ async callsSend(salt,data){if(!hasAdminAccess())throw new Error('Please sign in with Vault account 232615 again');await withTimeout(addDoc(collection(db,'commands'),{ts:Date.now(),salt,data}),12000,'command')},
  async callsDelete(ids){if(!auth.currentUser||auth.currentUser.email!==ADMIN_EMAIL)throw new Error('Please sign in again');await Promise.all(ids.map(id=>deleteDoc(doc(db,'calllogs',id))))}
 };
   /* ───────── CALLS ───────── */
@@ -1988,7 +1911,7 @@ const NIR8Backend={
 
 // ── CONSOLIDATED PICKUP CALLS ──────────────────────────────
 window.openCalls=()=>{
-  if(!U||!auth.currentUser||auth.currentUser.email!==ADMIN_EMAIL)return toast('Administrator sign-in required.');
+  if(!U||U!==VAULT_ID||!hasAdminAccess())return toast('Sign in with Vault account 232615 to access admin features.');
   S.tab='calls';
   const body=document.querySelector('#vault .vbody');if(body)body.style.display='none';
   $('callsPane').style.display='block';
