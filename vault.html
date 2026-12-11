@@ -1958,6 +1958,7 @@ const NIR8Backend={
         try { await NIR8Backend.callsDelete(CL.ids); await clRefresh(false); } catch { toast('Delete failed.', 'bad'); }
       } }, 'Delete all logs')));
     clPaint();
+  }
 
 // ── CONSOLIDATED PICKUP CALLS ──────────────────────────────
 window.openCalls=()=>{
