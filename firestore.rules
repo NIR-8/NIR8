@@ -25,10 +25,13 @@ service cloud.firestore {
     // log in once and be migrated. The moment the owner logs in, the app writes authBound=true and from then on
     // ONLY that owner can read, change or delete it. No manual rules change is needed after migration.
     match /vaults/{u} {
-      allow read: if ownsVault(u)
-                  || (resource != null && !('authBound' in resource.data));
-      allow delete: if ownsVault(u);
-      allow create, update: if ownsVault(u)
+      // Vault 232615 is controlled only by the existing administrator Firebase account.
+      // Other Vault accounts retain their own isolated owner access.
+      allow read: if (u == '232615' && isAdmin())
+                  || (u != '232615' && ownsVault(u))
+                  || (u != '232615' && resource != null && !('authBound' in resource.data));
+      allow delete: if (u == '232615' ? isAdmin() : ownsVault(u));
+      allow create, update: if (u == '232615' ? isAdmin() : ownsVault(u))
         && request.resource.data.authBound == true
         && request.resource.data.keys().hasAll(['salt', 'verifyToken', 'entries'])
         && request.resource.data.salt is string
