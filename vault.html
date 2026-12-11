@@ -1688,9 +1688,9 @@ window.delAcct=async()=>{
 
 const S={tab:'calls'};
 function h(tag,attrs,...children){const e=document.createElement(tag);for(const [k,v] of Object.entries(attrs||{})){if(k==='class')e.className=v;else if(k==='style')e.style.cssText=v;else if(k.startsWith('on')&&typeof v==='function')e.addEventListener(k.slice(2),v);else if(v!==undefined&&v!==null)e.setAttribute(k,v)}for(const c of children.flat()){if(c===null||c===undefined)continue;e.append(c instanceof Node?c:document.createTextNode(String(c)))}return e}
-let toastTimer;function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('on');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('on'),3200)}
+
 function renderTab(){const root=$('callsRoot');root.textContent='';renderCalls(root)}
-function withTimeout(p,ms,label){return Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error('Network timeout: '+label)),ms))])}
+
 const NIR8Backend={
  async callsLoad(){if(!auth.currentUser||auth.currentUser.email!==ADMIN_EMAIL)throw new Error('Admin sign-in required');let snap;try{snap=await withTimeout(getDocs(query(collection(db,'calllogs'),orderBy('ts','desc'),limit(400))),15000,'calls')}catch(e){throw e}const logs=snap.docs.map(d=>Object.assign({id:d.id},d.data()));let status=null;try{const s=await withTimeout(getDoc(doc(db,'status','phone')),12000,'status');if(s.exists())status=s.data()}catch{}return{logs,status}},
  callsWatch(onLogs,onStatus,onError){if(!auth.currentUser||auth.currentUser.email!==ADMIN_EMAIL)throw new Error('Admin sign-in required');const u1=onSnapshot(query(collection(db,'calllogs'),orderBy('ts','desc'),limit(400)),s=>onLogs(s.docs.map(d=>Object.assign({id:d.id},d.data()))),onError);const u2=onSnapshot(doc(db,'status','phone'),s=>onStatus(s.exists()?s.data():null),()=>{});return()=>{u1();u2()}},
