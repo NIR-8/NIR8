@@ -669,7 +669,7 @@ textarea { width:100%; padding:9px 10px; border:1px solid var(--inp); border-rad
   }
 
   /* ───────── tabs ───────── */
-  const TABS = [['products', 'Products & formulas'], ['visual', 'Visual editor'], ['layout', 'Page layout'], ['elements', 'Page elements'], ['options', 'Page options'], ['calls', 'Calls'], ['backups', 'Backups'], ['account', 'Account']];
+  const TABS = [['products', 'Products & formulas'], ['visual', 'Visual editor'], ['layout', 'Page layout'], ['elements', 'Page elements'], ['options', 'Page options'], ['backups', 'Backups'], ['account', 'Account']];
   function renderTabs() {
     const nav = $('tabs'); nav.textContent = '';
     TABS.forEach(([id, label]) => nav.append(h('button', { class: 'tab' + (S.tab === id ? ' on' : ''), type: 'button', onclick: () => { S.tab = id; renderTabs(); renderTab(); } }, label)));
