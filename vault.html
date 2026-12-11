@@ -1123,10 +1123,17 @@ window.login=async()=>{
    const bad=['auth/invalid-credential','auth/user-not-found','auth/wrong-password','auth/invalid-login-credentials'];
    if(ae.code==='auth/too-many-requests')return toast('Too many attempts — wait a few minutes and try again');
    if(!bad.includes(ae.code))return toast(friendlyErr(ae));
-   let upgraded=false;
+   let upgraded=false,legacyAdmin=false;
    try{await signInWithEmailAndPassword(auth,emailFor(u),await deriveAuthPw(p,u,1));upgraded=true;AUTH_VER=1;try{await updatePassword(auth.currentUser,authPw);AUTH_VER=2;}catch(ue){console.warn('sign-in upgrade deferred',ue);}}
    catch(ae2){if(ae2.code==='auth/too-many-requests')return toast('Too many attempts — wait a few minutes and try again');}
-   if(!upgraded&&!(await migrateLegacy(u,p,authPw)))return toast('Wrong username or password');
+   // Backward compatibility: the original administrator Vault used the
+   // Firebase email account directly, with this same single master password.
+   // Try it only for reserved admin ID 232615; never change or re-encrypt Vault data.
+   if(!upgraded&&u===VAULT_ID){
+    try{await signInWithEmailAndPassword(auth,ADMIN_EMAIL,p);legacyAdmin=true;}
+    catch(adminErr){if(adminErr.code==='auth/too-many-requests')return toast('Too many attempts — wait a few minutes and try again');}
+   }
+   if(!upgraded&&!legacyAdmin&&!(await migrateLegacy(u,p,authPw)))return toast('Wrong username or password');
   }
   let data;try{data=await fsGet(u);}catch(netErr){await signOut(auth);return toast(friendlyErr(netErr));}
   if(!data){await signOut(auth);return toast('No vault found for this username');}
