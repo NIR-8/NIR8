@@ -1035,6 +1035,32 @@ async function addMissingSeedUrls(){
   }catch(e){ console.error('seed url migration',e); }
 }
 
+// ── LEGACY VAULT AUTH MIGRATION ──────────────────────────
+// Older vaults may have encrypted Firestore data but no Firebase Auth account.
+// Verify the supplied master password against the existing encrypted vault
+// before creating an Auth account; never rewrite or re-encrypt saved entries.
+async function migrateLegacy(u,p,authPw){
+  let data;
+  try{ data=await fsGet(u); }catch(e){ throw e; }
+  if(!data || data.authBound===true || !data.salt || !data.verifyToken) return false;
+  let key;
+  try{
+    key=await deriveKey(p,fromB64(data.salt),data.iter||KDF_OLD);
+    if(await dec(data.verifyToken,key)!=='VAULT_OK') return false;
+  }catch{ return false; }
+  try{
+    await createUserWithEmailAndPassword(auth,emailFor(u),authPw);
+    await fsSet(u,{...data,authBound:true,updatedAt:Date.now()});
+    return true;
+  }catch(e){
+    // If binding the new account failed, remove the just-created Auth account.
+    try{ if(auth.currentUser && auth.currentUser.email===emailFor(u)) await deleteUser(auth.currentUser); }catch{}
+    try{ await signOut(auth); }catch{}
+    if(e?.code==='auth/email-already-in-use') return false;
+    throw e;
+  }
+}
+
 window.register=async()=>{
   const u=$('rUser').value.trim().toLowerCase();
   const p=$('rPass').value, c=$('rConf').value;
