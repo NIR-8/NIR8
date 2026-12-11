@@ -612,7 +612,7 @@ select.sel option{background:#0e0e1c}
       <div class="ltimer" id="ltimer">🔒 1:12</div>
       <button class="ib" id="themeBtn" onclick="toggleTheme()" title="Toggle dark / light mode">🌙</button>
       <button class="ib" id="callsBtn" onclick="openCalls()" title="Pickup calls and phone controls" style="display:none">☎</button>
-          <div class="uwrap">
+          <div class="uwrap" id="userAccountWrap">
         <span class="utag" id="utag" onclick="toggleUMenu()" title="Account menu"></span>
         <div class="umenu" id="umenu">
           <button onclick="closeUMenu();openChangePw()">🔑 Change Password</button>
@@ -1142,7 +1142,7 @@ window.adminLogin=async()=>{
       toast('Vault data securely migrated to your administrator password.');
     }
     U=VAULT_ID;KEY=key;
-    $('callsBtn').style.display='';
+    $('callsBtn').style.display='';$('userAccountWrap').style.display='none';
     $('adminPass').value='';$('oldVaultPw').value='';$('oldVaultField').style.display='none';
     $('utag').textContent='ADMIN · '+VAULT_ID;
     $('authWrap').style.display='none';$('authThemeBtn').style.display='none';
@@ -1183,7 +1183,7 @@ window.login=async()=>{
   let key;try{key=await deriveKey(p,fromB64(data.salt),data.iter||KDF_OLD);if(await dec(data.verifyToken,key)!=='VAULT_OK')throw 0;}
   catch{await signOut(auth);return toast('Wrong username or password');}
   if(!data.authBound){try{await fsSet(u,{...data,authBound:true,updatedAt:Date.now()});}catch(be){console.error('could not mark vault',be);}}
-  U=u;KEY=key;$('lPass').value='';$('utag').textContent=u;$('callsBtn').style.display='none';
+  U=u;KEY=key;$('lPass').value='';$('utag').textContent=u;$('callsBtn').style.display='none';$('userAccountWrap').style.display='';
   $('authWrap').style.display='none';$('authThemeBtn').style.display='none';$('vault').classList.add('on');startLock();
   if(unsub)unsub();unsub=onSnapshot(doc(db,'vaults',u),snap=>{if(snap.exists()){cached=snap.data().entries||[];render();}sync('synced');},err=>{console.error(err);sync('error');});
   addMissingSeedUrls();
@@ -1197,6 +1197,7 @@ window.logout=()=>{
   if(window.__clipT){ clearTimeout(window.__clipT); navigator.clipboard.writeText('').catch(()=>{}); window.__clipT=null; }
   signOut(auth).catch(()=>{});
   U=null;KEY=null;cached=[];
+  $('userAccountWrap').style.display='';
   $('adminPass').value='';$('oldVaultPw').value='';$('oldVaultField').style.display='none';
   $('callsPane').style.display='none';
   const body=document.querySelector('#vault .vbody');if(body)body.style.display='flex';
