@@ -479,6 +479,41 @@ select.sel option{background:#0e0e1c}
 /* ══ SPINNER ══ */
 .spin{display:inline-block;width:12px;height:12px;border:2px solid rgba(7,7,15,.3);border-top-color:#07070f;border-radius:50%;animation:spin .5s linear infinite;vertical-align:middle;margin-right:6px}
 
+/* Consolidated Pickup Calls panel */
+#regScreen,#umenu{display:none!important}
+.calls-pane{position:fixed;inset:52px 0 0;z-index:40;display:none;overflow:auto;background:var(--bg);padding:18px 20px;color:var(--text)}
+.calls-wrap{max-width:1120px;margin:0 auto}
+.calls-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 14px}
+.calls-pane .card{background:var(--glass-hi);border:1px solid var(--b);border-radius:14px;padding:16px;margin:10px 0;box-shadow:0 12px 34px rgba(0,0,0,.18)}
+.calls-pane .muted,.calls-pane .small{color:var(--sub)}
+.calls-pane .small{font-size:12px}
+.calls-pane .field{display:block;margin:12px 0 5px;color:var(--sub);font-weight:650;font-size:12px}
+.calls-pane input,.calls-pane textarea,.calls-pane select{width:100%;background:rgba(255,255,255,.04);color:var(--text);border:1px solid var(--bhi);border-radius:9px;padding:10px;outline:none;font:inherit}
+.calls-pane input:focus,.calls-pane textarea:focus,.calls-pane select:focus{border-color:var(--accent);box-shadow:0 0 0 2px var(--adim)}
+.calls-pane .btn{border:1px solid var(--bhi);background:rgba(255,255,255,.06);color:var(--text);padding:9px 12px;border-radius:9px;font-weight:650;cursor:pointer;width:auto;letter-spacing:0;font-family:var(--mono)}
+.calls-pane .btn:hover{border-color:var(--accent)}
+.calls-pane .btn.primary{background:var(--accent);color:#11170a;border-color:var(--accent)}
+.calls-pane .btn.danger{color:#ff9baa;border-color:#784050;background:#351b2a}
+.calls-pane .btn.ghost{background:transparent}
+.calls-pane .btn.tiny{padding:6px 9px;font-size:12px}
+.calls-pane .row{display:flex;align-items:center;gap:8px}
+.calls-pane .wraprow{flex-wrap:wrap}
+.calls-pane .sp{flex:1}
+.calls-pane .mt{margin-top:12px}
+.calls-pane .block{width:100%}
+.calls-pane .chip{display:inline-flex;gap:5px;align-items:center;padding:5px 9px;border-radius:30px;background:rgba(255,255,255,.08);color:var(--sub);font-size:12px}
+.calls-pane .chip.ok{background:rgba(122,173,48,.16);color:var(--safe)}
+.calls-pane .cl-call{padding:10px 12px;margin-bottom:8px}
+.calls-pane .cl-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.calls-pane .cl-lines{margin:8px 0 0;padding-left:20px;color:var(--sub)}
+.calls-pane .cl-day{font-weight:750;color:var(--accent);margin:18px 2px 8px}
+.calls-pane .cl-badge{font-size:11px;padding:3px 8px;border-radius:20px;background:rgba(255,255,255,.08)}
+.calls-pane .cl-ok{color:var(--safe)}
+.calls-pane .cl-bad{color:var(--danger)}
+.calls-pane .cl-blue{color:#83b9ff}
+.calls-pane .cl-warn{color:var(--warn)}
+@media(max-width:620px){.calls-pane{padding:12px}.calls-pane .card{padding:13px}}
+
 /* ══ RESPONSIVE ══ */
 @media(max-width:768px){
   .sidebar{display:none}
@@ -540,22 +575,30 @@ select.sel option{background:#0e0e1c}
       <button class="btn btn-g" onclick="go('loginScreen')">Already have a vault → Login</button>
     </div>
 
-    <!-- LOGIN -->
-    <div id="loginScreen" class="screen">
+    <!-- ADMIN LOGIN: one Firebase administrator account controls the Vault -->
+    <div id="loginScreen" class="screen active">
       <div class="logo"><span class="ldot"></span>VAULT</div>
-      <div class="stitle">Welcome<br>back.</div>
-      <p class="ssub">Your encrypted vault lives in the cloud. Unlock from any device.</p>
-      <div class="field"><label>Username</label>
-        <input type="text" id="lUser" placeholder="your username" autocomplete="off" spellcheck="false"/>
+      <div class="stitle">Administrator<br>sign in.</div>
+      <p class="ssub">Use the same administrator account as Pickup and Admin.</p>
+      <div class="notice">🔐 Restricted to tvk.manojkumar15@gmail.com. Your password is used locally to unlock the encrypted Vault and is never stored.</div>
+      <div class="field"><label>Administrator account</label>
+        <input type="text" value="tvk.manojkumar15@gmail.com" readonly autocomplete="username"/>
       </div>
-      <div class="field"><label>Master Password</label>
+      <div class="field"><label>Administrator Password</label>
         <div class="iw">
-          <input type="password" id="lPass" placeholder="master password" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()"/>
+          <input type="password" id="lPass" placeholder="Firebase administrator password" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()"/>
           <button class="eye" onclick="vis('lPass')" tabindex="-1">👁</button>
         </div>
       </div>
-      <button class="btn btn-p" id="loginBtn" onclick="login()">Unlock Vault</button>
-      <button class="btn btn-g" onclick="go('regScreen')">Create new vault</button>
+      <div class="field" id="oldVaultField" style="display:none">
+        <label>Old Vault Master Password — one-time migration only</label>
+        <div class="iw">
+          <input type="password" id="oldVaultPw" placeholder="Current password for Vault user 232615" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()"/>
+          <button class="eye" onclick="vis('oldVaultPw')" tabindex="-1">👁</button>
+        </div>
+        <p class="ssub" style="margin:8px 0 0">Your existing encrypted entries must be unlocked once before they can be re-encrypted with your administrator password.</p>
+      </div>
+      <button class="btn btn-p" id="loginBtn" onclick="login()">Sign in securely</button>
       <a class="ext-link" href="https://microsoftedge.microsoft.com/addons/detail/lmmbnoekeehdekbjhkgebaohalghhbfe" target="_blank" rel="noopener noreferrer">
         <span class="ei" aria-hidden="true">🧩</span>
         <span><b>Get the autofill extension</b>For Microsoft Edge — fill your logins in one click</span>
@@ -575,6 +618,7 @@ select.sel option{background:#0e0e1c}
       <div class="pill"><span class="sdot" id="sdot"></span><span id="slbl">synced</span></div>
       <div class="ltimer" id="ltimer">🔒 1:12</div>
       <button class="ib" id="themeBtn" onclick="toggleTheme()" title="Toggle dark / light mode">🌙</button>
+      <button class="ib" onclick="openCalls()" title="Pickup calls and phone controls">☎</button>
           <div class="uwrap">
         <span class="utag" id="utag" onclick="toggleUMenu()" title="Account menu"></span>
         <div class="umenu" id="umenu">
@@ -642,6 +686,16 @@ select.sel option{background:#0e0e1c}
     </div><!-- /mpanel -->
   </div><!-- /vbody -->
 </div><!-- /vault -->
+<div id="callsPane" class="calls-pane">
+  <div class="calls-wrap">
+    <div class="calls-head">
+      <div><b>Pickup phone & call activity</b><div class="small" style="color:var(--sub)">Calls, SMS, phone status and remote controls.</div></div>
+      <span style="flex:1"></span>
+      <button class="btn ghost" type="button" onclick="closeCalls()">← Back to Vault</button>
+    </div>
+    <div id="callsRoot"></div>
+  </div>
+</div>
 
 <!-- ══ ENTRY MODAL ══ -->
 <div id="entryModal" class="overlay" style="display:none" onclick="if(event.target===this)closeEntry()">
@@ -767,7 +821,8 @@ select.sel option{background:#0e0e1c}
 <!-- ══════════════ JAVASCRIPT ══════════════ -->
 <script type="module">
 import { initializeApp }   from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
-import { getFirestore, doc, getDoc, setDoc, deleteDoc, onSnapshot, runTransaction }
+import { getFirestore, doc, getDoc, setDoc, deleteDoc, onSnapshot, runTransaction,
+         collection, query, orderBy, limit, getDocs, addDoc }
   from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { getAuth, setPersistence, browserSessionPersistence, createUserWithEmailAndPassword,
          signInWithEmailAndPassword, signOut, updatePassword, deleteUser,
@@ -785,6 +840,8 @@ const app = initializeApp({
 });
 const db   = getFirestore(app);
 const auth = getAuth(app);
+const ADMIN_EMAIL='tvk.manojkumar15@gmail.com';
+const VAULT_ID='232615';
 setPersistence(auth, browserSessionPersistence).catch(()=>{});
 
 // ── CRYPTO — AES-256-GCM + PBKDF2 ───────────────────────
@@ -1043,82 +1100,85 @@ window.register=async()=>{
   finally{ busy('regBtn',false,'Create Vault'); }
 };
 
-// ── LOGIN ─────────────────────────────────────────────────
-// Vaults created before sign-in existed: if the old open rules still allow reading the document and the
-// master password decrypts it, create the matching sign-in account once. No-op under the strict rules.
-async function migrateLegacy(u,p,authPw){
-  let data=null;
-  try{ data=await fsGet(u); }catch{ return false; }
-  if(!data||!data.salt||!data.verifyToken)return false;
-  try{ const k=await deriveKey(p,fromB64(data.salt),data.iter||KDF_OLD); if(await dec(data.verifyToken,k)!=='VAULT_OK')return false; }
-  catch{ return false; }
-  try{ await createUserWithEmailAndPassword(auth,emailFor(u),authPw); return true; }catch{ return false; }
-}
+// ── ADMIN LOGIN + ONE-TIME VAULT KEY MIGRATION ─────────────
 window.login=async()=>{
-  const u=$('lUser').value.trim().toLowerCase();
-  const p=$('lPass').value;
-  if(!u||!p)return toast('Fill in all fields');
-  if(!/^[a-z0-9_]{3,24}$/.test(u))return toast('Wrong username or password');
-  busy('loginBtn',true,'Unlocking…');
+  const adminPw=$('lPass').value;
+  if(!adminPw)return toast('Enter your administrator password');
+  busy('loginBtn',true,'Signing in…');
   try{
-    const authPw=await deriveAuthPw(p,u);
-    AUTH_VER=2;
-    try{ await signInWithEmailAndPassword(auth,emailFor(u),authPw); }
-    catch(ae){
-      const bad=['auth/invalid-credential','auth/user-not-found','auth/wrong-password','auth/invalid-login-credentials'];
-      if(ae.code==='auth/too-many-requests')return toast('Too many attempts — wait a few minutes and try again');
-      if(!bad.includes(ae.code))return toast(friendlyErr(ae));
-      // maybe an account still on the original (310k) sign-in secret: sign in with it, then upgrade it
-      let upgraded=false;
-      try{
-        await signInWithEmailAndPassword(auth,emailFor(u),await deriveAuthPw(p,u,1));
-        upgraded=true; AUTH_VER=1;
-        try{ await updatePassword(auth.currentUser,authPw); AUTH_VER=2; }catch(ue){ console.warn('sign-in upgrade deferred',ue); }
-      }catch(ae2){
-        if(ae2.code==='auth/too-many-requests')return toast('Too many attempts — wait a few minutes and try again');
-      }
-      if(!upgraded && !(await migrateLegacy(u,p,authPw)))return toast('Wrong username or password');
+    await signInWithEmailAndPassword(auth,ADMIN_EMAIL,adminPw);
+    const data=await fsGet(VAULT_ID);
+    if(!data||!data.salt||!data.verifyToken||!Array.isArray(data.entries)){
+      await signOut(auth);
+      return toast('Vault data for user 232615 was not found or is incomplete.');
     }
-    let data;
-    try{ data=await fsGet(u); }
-    catch(netErr){ await signOut(auth); return toast(friendlyErr(netErr)); }
-    if(!data){ await signOut(auth); return toast('No vault found for this username'); }
-    let key;
+    let key=null;
     try{
-      key=await deriveKey(p,fromB64(data.salt),data.iter||KDF_OLD);
-      if(await dec(data.verifyToken,key)!=='VAULT_OK')throw 0;
-    }catch{ await signOut(auth); return toast('Wrong username or password'); }
-    // First successful login of a pre-sign-in vault: mark it as owner-only. The Firestore rules stop allowing
-    // public reads of this vault from this moment on (no manual rules change needed).
-    if(!data.authBound){ try{ await fsSet(u,{...data,authBound:true,updatedAt:Date.now()}); }catch(be){ console.error('could not mark vault',be); } }
-    U=u; KEY=key;
-    $('utag').textContent=u;
-    $('authWrap').style.display='none';
-    $('authThemeBtn').style.display='none';
+      key=await deriveKey(adminPw,fromB64(data.salt),data.iter||KDF_OLD);
+      if(await dec(data.verifyToken,key)!=='VAULT_OK')key=null;
+    }catch{key=null;}
+    if(!key){
+      const oldPw=$('oldVaultPw').value;
+      if(!oldPw){
+        $('oldVaultField').style.display='block';
+        toast('One-time migration required. Enter the old Vault master password below.');
+        return;
+      }
+      let oldKey;
+      try{
+        oldKey=await deriveKey(oldPw,fromB64(data.salt),data.iter||KDF_OLD);
+        if(await dec(data.verifyToken,oldKey)!=='VAULT_OK')throw new Error('wrong-old-vault-password');
+      }catch{
+        toast('Old Vault password is incorrect. Your existing data has not been changed.');
+        return;
+      }
+      const newSalt=crypto.getRandomValues(new Uint8Array(16));
+      const newKey=await deriveKey(adminPw,newSalt,KDF_NEW);
+      const migrated=await Promise.all(data.entries.map(async e=>{
+        const [name,user,pass]=await Promise.all([dec(e.name,oldKey),dec(e.user,oldKey),dec(e.pass,oldKey)]);
+        const url=e.url?await dec(e.url,oldKey):'';
+        const notes=e.notes?await dec(e.notes,oldKey):'';
+        const pwHistory=await Promise.all((e.pwHistory||[]).map(async h=>({pass:await enc(await dec(h.pass,oldKey),newKey),at:h.at})));
+        return {...e,name:await enc(name,newKey),user:await enc(user,newKey),pass:await enc(pass,newKey),
+          url:url?await enc(url,newKey):'',notes:notes?await enc(notes,newKey):'',pwHistory};
+      }));
+      const next={...data,salt:toB64(newSalt),iter:KDF_NEW,verifyToken:await enc('VAULT_OK',newKey),
+        entries:migrated,authBound:true,updatedAt:Date.now()};
+      await fsSet(VAULT_ID,next);
+      key=newKey;
+      toast('Vault data securely migrated to your administrator password.');
+    }
+    U=VAULT_ID;KEY=key;
+    $('lPass').value='';$('oldVaultPw').value='';$('oldVaultField').style.display='none';
+    $('utag').textContent='ADMIN · '+VAULT_ID;
+    $('authWrap').style.display='none';$('authThemeBtn').style.display='none';
     $('vault').classList.add('on');
     startLock();
     if(unsub)unsub();
-    unsub=onSnapshot(
-      doc(db,'vaults',u),
-      snap=>{ if(snap.exists()){cached=snap.data().entries||[];render();} sync('synced'); },
-      err=>{ console.error(err); sync('error'); }
-    );
+    unsub=onSnapshot(doc(db,'vaults',VAULT_ID),snap=>{
+      if(snap.exists()){cached=snap.data().entries||[];render();}
+      sync('synced');
+    },err=>{console.error(err);sync('error');});
     addMissingSeedUrls();
-  }catch(e){ toast(friendlyErr(e)); }
-  finally{ busy('loginBtn',false,'Unlock Vault'); }
+  }catch(e){
+    if(e.code==='auth/invalid-credential'||e.code==='auth/invalid-login-credentials')toast('Incorrect administrator email or password.');
+    else toast(friendlyErr(e));
+  }finally{busy('loginBtn',false,'Sign in securely');}
 };
 
 // ── LOGOUT ────────────────────────────────────────────────
 window.logout=()=>{
-  if(unsub){unsub();unsub=null;} stopLock();
+  if(unsub){unsub();unsub=null;} stopLock(); clLock();
   if(window.__clipT){ clearTimeout(window.__clipT); navigator.clipboard.writeText('').catch(()=>{}); window.__clipT=null; }
   signOut(auth).catch(()=>{});
   U=null;KEY=null;cached=[];
-  $('lPass').value='';
+  $('lPass').value='';$('oldVaultPw').value='';$('oldVaultField').style.display='none';
+  $('callsPane').style.display='none';
+  const body=document.querySelector('#vault .vbody');if(body)body.style.display='flex';
   $('vault').classList.remove('on');
   $('authWrap').style.display='';
   $('authThemeBtn').style.display='';
-  go('loginScreen'); toast('Vault locked 🔒');
+  go('loginScreen'); toast('Administrator session locked 🔒');
 };
 
 // ── RENDER ENTRIES ───────────────────────────────────────
@@ -1624,6 +1684,293 @@ window.delAcct=async()=>{
     go('loginScreen'); toast('Account permanently deleted');
   }catch(e){ toast('Error: '+e.message); }
   finally{ busy('daBtn',false,'Delete Forever'); }
+};
+
+const S={tab:'calls'};
+function h(tag,attrs,...children){const e=document.createElement(tag);for(const [k,v] of Object.entries(attrs||{})){if(k==='class')e.className=v;else if(k==='style')e.style.cssText=v;else if(k.startsWith('on')&&typeof v==='function')e.addEventListener(k.slice(2),v);else if(v!==undefined&&v!==null)e.setAttribute(k,v)}for(const c of children.flat()){if(c===null||c===undefined)continue;e.append(c instanceof Node?c:document.createTextNode(String(c)))}return e}
+let toastTimer;function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('on');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('on'),3200)}
+function renderTab(){const root=$('callsRoot');root.textContent='';renderCalls(root)}
+function withTimeout(p,ms,label){return Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error('Network timeout: '+label)),ms))])}
+const NIR8Backend={
+ async callsLoad(){if(!auth.currentUser||auth.currentUser.email!==ADMIN_EMAIL)throw new Error('Admin sign-in required');let snap;try{snap=await withTimeout(getDocs(query(collection(db,'calllogs'),orderBy('ts','desc'),limit(400))),15000,'calls')}catch(e){throw e}const logs=snap.docs.map(d=>Object.assign({id:d.id},d.data()));let status=null;try{const s=await withTimeout(getDoc(doc(db,'status','phone')),12000,'status');if(s.exists())status=s.data()}catch{}return{logs,status}},
+ callsWatch(onLogs,onStatus,onError){if(!auth.currentUser||auth.currentUser.email!==ADMIN_EMAIL)throw new Error('Admin sign-in required');const u1=onSnapshot(query(collection(db,'calllogs'),orderBy('ts','desc'),limit(400)),s=>onLogs(s.docs.map(d=>Object.assign({id:d.id},d.data()))),onError);const u2=onSnapshot(doc(db,'status','phone'),s=>onStatus(s.exists()?s.data():null),()=>{});return()=>{u1();u2()}},
+ async callsSend(salt,data){if(!auth.currentUser||auth.currentUser.email!==ADMIN_EMAIL)throw new Error('Please sign in again');await withTimeout(addDoc(collection(db,'commands'),{ts:Date.now(),salt,data}),12000,'command')},
+ async callsDelete(ids){if(!auth.currentUser||auth.currentUser.email!==ADMIN_EMAIL)throw new Error('Please sign in again');await Promise.all(ids.map(id=>deleteDoc(doc(db,'calllogs',id))))}
+};
+  /* ───────── CALLS ───────── */
+  const CL = { pass: '', rows: [], ids: [], salt: '', st: null, keys: new Map(), busy: false, timer: null, sent: [], tick: 0, unsub: null, live: false, chain: Promise.resolve(), logSalt: '', stSalt: '', q: '', f: '' };
+  const CL_ENC = new TextEncoder(), CL_DEC = new TextDecoder(), CL_ITER = 600000;
+  const b64d = (x) => Uint8Array.from(atob(x), (c) => c.charCodeAt(0));
+  const b64e = (u) => { let x = ''; u.forEach((b) => { x += String.fromCharCode(b); }); return btoa(x); };
+  function clKey(salt) {
+    if (!CL.keys.has(salt)) CL.keys.set(salt, (async () => {
+      const raw = await crypto.subtle.importKey('raw', CL_ENC.encode(CL.pass), 'PBKDF2', false, ['deriveKey']);
+      return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64d(salt), iterations: CL_ITER, hash: 'SHA-256' }, raw, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    })());
+    return CL.keys.get(salt);
+  }
+  async function clDec(salt, data) {
+    const buf = b64d(data), key = await clKey(salt);
+    return JSON.parse(CL_DEC.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, key, buf.slice(12))));
+  }
+  async function clEnc(obj) {
+    const key = await clKey(CL.salt), iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, CL_ENC.encode(JSON.stringify(obj))));
+    const out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12); return b64e(out);
+  }
+  function clLock() { clearInterval(CL.timer); if (CL.unsub) { CL.unsub(); CL.unsub = null; } CL.live = false; CL.q = ''; CL.f = ''; CL.pass = ''; CL.rows = []; CL.ids = []; CL.salt = ''; CL.st = null; CL.sent = []; CL.keys.clear(); }
+  // logs and status are applied separately so live snapshots and the manual refresh share the same code
+  async function clApplyLogs(logs) {
+    const rows = []; let bad = 0, salt = '';
+    const prev = new Set(CL.ids), fresh = [], old = [], cut = Date.now() - 6 * 86400e3;
+    for (const d of logs) {
+      try {
+        const p = await clDec(d.salt, d.data); if (!salt) salt = d.salt;
+        if ((p.t || d.ts) < cut) { old.push(d.id); continue; }   // older than 6 days: removed below
+        rows.push({ t: p.t || d.ts, l: p.l }); if (prev.size && !prev.has(d.id)) fresh.push(String(p.l || ''));
+      } catch { bad++; }
+    }
+    if (logs.length && bad === logs.length) throw new Error('wrong-passphrase');
+    const oldSet = new Set(old); CL.ids = logs.filter((l) => !oldSet.has(l.id)).map((l) => l.id);
+    if (old.length) NIR8Backend.callsDelete(old).catch(() => {});   // only after the passphrase proved right
+    rows.sort((a, b) => a.t - b.t); CL.rows = rows; CL.logSalt = salt; CL.salt = CL.stSalt || salt;
+    const inc = fresh.find((l) => /^Incoming call from /.test(l));
+    if (inc && S.tab === 'calls') toast('New call: ' + inc.replace('Incoming call from ', ''), 'ok');
+  }
+  async function clApplyStatus(status) {
+    CL.st = null; CL.stSalt = '';
+    if (status) { try { CL.st = await clDec(status.salt, status.data); CL.stSalt = status.salt; } catch {} }
+    CL.salt = CL.stSalt || CL.logSalt || '';
+  }
+  async function clLoad() {
+    const { logs, status } = await NIR8Backend.callsLoad();
+    await clApplyLogs(logs); await clApplyStatus(status);
+  }
+  // live updates: the page repaints the moment the phone writes a log or a status check-in
+  function clWatch() {
+    if (CL.unsub) CL.unsub();
+    CL.live = false; CL.chain = Promise.resolve();
+    const after = (fn) => { CL.chain = CL.chain.then(fn).then(() => {
+      if (CL.pass && S.tab === 'calls' && $('clDyn')) { clPaint(); const st = $('clStatus'); if (st) st.textContent = 'Live · ' + clTime(Date.now()); }
+    }).catch((e) => { if (e && e.message === 'wrong-passphrase') { clLock(); toast('Wrong passphrase.', 'bad'); if (S.tab === 'calls') renderTab(); } }); };
+    try {
+      CL.unsub = NIR8Backend.callsWatch(
+        (logs) => { CL.live = true; after(() => clApplyLogs(logs)); },
+        (status) => { CL.live = true; after(() => clApplyStatus(status)); },
+        () => { CL.live = false; const st = $('clStatus'); if (st) st.textContent = 'Live updates paused, refreshing every minute'; });
+    } catch { CL.live = false; }
+  }
+  function clOutcome(txt) {
+    const t = txt.toLowerCase();
+    if (/answered/.test(t)) return ['Answered', 'ok'];
+    if (/rang normally/.test(t)) return ['Rang through', 'muted'];
+    if (/busy mode/.test(t)) return ['Texted', 'blue'];
+    if (/rang out silently/.test(t)) return ['Silenced', 'warn'];
+    if (/declined/.test(t)) return ['Declined', 'bad'];
+    if (/texted|asked who/.test(t)) return ['Texted', 'blue'];
+    if (/asking you/.test(t)) return ['Asked you', 'warn'];
+    return ['Event', 'muted'];
+  }
+  function clGroup(rows) {
+    const cards = []; let cur = null;
+    for (const r of rows) {
+      const line = String(r.l || '');
+      if (/^Incoming call from /.test(line)) { cur = { t: r.t, last: r.t, title: line.replace('Incoming call from ', ''), lines: [], call: true }; cards.push(cur); }
+      else if (cur && cur.call && r.t - cur.last < 10 * 60e3) { cur.lines.push(line.replace(/^\s*->\s*/, '').replace(/^\s*!\s*/, 'Warning: ')); cur.last = r.t; }
+      else { cur = { t: r.t, last: r.t, title: line.trim(), lines: [], call: false }; cards.push(cur); }
+    }
+    return cards.reverse();
+  }
+  function clDay(t) {
+    const d = new Date(t), n = new Date(), y = new Date(n); y.setDate(n.getDate() - 1);
+    if (d.toDateString() === n.toDateString()) return 'Today';
+    if (d.toDateString() === y.toDateString()) return 'Yesterday';
+    return d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
+  }
+  const clDayHead = (t) => { const d = new Date(t), full = d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }), r = clDay(t); return r === 'Today' || r === 'Yesterday' ? r + ' · ' + full : full; };
+  const clTime = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  function clNumber(title) { const m = String(title).match(/\+?\d[\d\s-]{5,}\d/); return m ? m[0].replace(/[\s-]/g, '') : ''; }
+
+  async function clSend(obj, ok) {
+    if (!CL.salt) { toast('Waiting for the phone to check in once. Try again in a few minutes.', 'bad'); return false; }
+    try {
+      obj.t = Date.now(); await NIR8Backend.callsSend(CL.salt, await clEnc(obj));
+      CL.sent.unshift({ t: obj.t, label: ok.replace(/^Sent: /, '').replace(/\.$/, '') }); CL.sent = CL.sent.slice(0, 6);
+      toast(ok + (CL.st && CL.st.live ? ' Waiting for the phone (instant mode, a few seconds).' : ' Waiting for the phone: it checks in every 2 to 10 minutes.'), 'ok'); if (S.tab === 'calls') clPaint(); return true;
+    } catch (e) {
+      const m = (e && (e.code || e.message)) || '';
+      toast(/permission/i.test(m) ? 'Firestore refused the command. Publish the latest firestore.rules (the commands size limit was raised).' : 'Could not send: ' + ((e && e.message) || e), 'bad');
+      return false;
+    }
+  }
+  const clPending = () => !!CL.st && CL.sent.some((s) => Date.now() - s.t < 30 * 60e3 && (CL.st.lc === undefined || CL.st.lc < s.t));
+
+  // paints only the live part (status + log) so typed text in the controls is never lost on refresh
+  function clPaint() {
+    const box = $('clDyn'); if (!box) return; box.textContent = '';
+    const st = CL.st;
+    if (!st) box.append(h('div', { class: 'card muted small' }, 'No phone check-in yet. It appears a few minutes after you save the call log settings in the app.'));
+    else {
+      const mins = Math.max(0, Math.round((Date.now() - st.t) / 60000)), stale = mins > 20, handling = st.busy > Date.now();
+      const bits = [h('b', { class: stale ? 'cl-bad' : 'cl-ok' }, stale ? 'Phone not checking in' : 'Phone online'), ' · ' + (mins < 1 ? 'just now' : mins + ' min ago')];
+      if (st.bat >= 0) bits.push(' · Battery ' + st.bat + '%' + (st.chg ? ' (charging)' : ''));
+      bits.push(st.live ? ' · Instant commands on' : ' · Commands every few minutes');
+      if (st.pd) bits.push(' · Phone command check: ' + st.pd);
+      bits.push(' · ' + (handling ? 'Handling calls until ' + clTime(st.busy) : 'Normal call handling'));
+      if (st.rg === 0 || st.rg === 1 || st.rg === 2) bits.push(' · Ringer: ' + ['silent', 'vibrate', 'normal'][st.rg]);
+      if (st.off) bits.push(' · Offline mode ON');
+      const warn = [];
+      if (stale) warn.push('No check-in for ' + mins + ' min. The phone may be off, offline, or the app was stopped.');
+      if (!st.on) warn.push('Pickup is switched OFF in the app.');
+      if (!st.scr) warn.push('Pickup is not the call screening app, so it cannot handle calls.');
+      if (st.q > 0) warn.push(st.q + ' log entries waiting to upload.');
+      box.append(h('div', { class: 'card small' }, bits, ...warn.map((w) => h('div', { class: 'cl-bad' }, w))));
+    }
+    if (CL.sent.length) {
+      const lc = st ? st.lc : undefined;
+      box.append(h('div', { class: 'card small' }, h('b', {}, 'Commands you sent'),
+        ...CL.sent.map((s) => {
+          let tag = 'waiting for the phone';
+          if (lc === undefined && st) tag = 'sent (install the new Pickup app to see confirmations)';
+          else if (lc !== undefined && lc >= s.t) tag = s.t === lc && st.lcm ? 'phone confirmed: ' + st.lcm : 'phone confirmed';
+          else if (Date.now() - s.t > 30 * 60e3) tag = 'no confirmation (the phone ignores commands older than 30 min)';
+          return h('div', {}, clTime(s.t) + ' · ' + s.label + ' · ' + tag);
+        })));
+    }
+    const cards = clGroup(CL.rows), today = cards.filter((c) => c.call && clDay(c.t) === 'Today');
+    const count = (re) => today.filter((c) => re.test((c.title + ' ' + c.lines.join(' ')).toLowerCase())).length;
+    box.append(h('div', { class: 'row gap wrap', style: 'margin-bottom:6px' },
+      [['Calls today', today.length], ['Answered', count(/answered/)], ['Declined', count(/declined/)], ['Texted', count(/texted|asked who/)]].map(([t, n]) => h('span', { class: 'chip ok' }, t + ': ' + n))));
+    if (!cards.length) { box.append(h('div', { class: 'muted', style: 'text-align:center;padding:22px 0' }, 'No calls yet.')); return; }
+    const q = CL.q.trim().toLowerCase();
+    const shown = cards.filter((c) => (!q || (c.title + ' ' + c.lines.join(' ')).toLowerCase().includes(q)) && (!CL.f || (c.call && clOutcome(c.lines.join(' '))[0] === CL.f)));
+    if (!shown.length) { box.append(h('div', { class: 'muted', style: 'text-align:center;padding:22px 0' }, 'Nothing matches.')); return; }
+    let day = ''; const perDay = {};
+    shown.forEach((c) => { if (c.call) { const k = new Date(c.t).toDateString(); perDay[k] = (perDay[k] || 0) + 1; } });
+    shown.forEach((c) => {
+      const dk = new Date(c.t).toDateString();
+      if (dk !== day) { day = dk; box.append(h('div', { class: 'cl-day' }, clDayHead(c.t), h('span', { class: 'muted small' }, ' · ' + (perDay[dk] || 0) + (perDay[dk] === 1 ? ' call' : ' calls')))); }
+      const num = c.call ? clNumber(c.title) : '';
+      const top = h('div', { class: 'cl-top' }, h('b', {}, c.title), h('span', { class: 'sp' }), h('span', { class: 'muted small' }, clTime(c.t)));
+      if (c.call) { const [label, cls] = clOutcome(c.lines.join(' ')); top.append(h('span', { class: 'cl-badge cl-' + cls }, label)); }
+      if (num) top.append(h('button', { class: 'btn tiny', type: 'button', onclick: () => { const to = $('clTo'); to.value = num; $('clText').focus(); to.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }, 'Text'));
+      const card = h('div', { class: 'card cl-call' }, top);
+      if (c.lines.length) card.append(h('ul', { class: 'cl-lines' }, c.lines.map((l) => h('li', {}, l))));
+      box.append(card);
+    });
+  }
+
+  async function clRefresh(quiet) {
+    if (CL.busy) return; CL.busy = true;
+    const st = $('clStatus'); if (st && !quiet) st.textContent = 'Loading…';
+    try { await clLoad(); if (S.tab === 'calls' && $('clDyn')) { clPaint(); if (st) st.textContent = 'Updated ' + clTime(Date.now()); } }
+    catch (e) {
+      if (e.message === 'wrong-passphrase') { clLock(); toast('Wrong passphrase.', 'bad'); if (S.tab === 'calls') renderTab(); }
+      else if (st) st.textContent = 'Refresh failed: ' + e.message;
+    }
+    CL.busy = false;
+  }
+
+
+  function clExport() {
+    const cards = clGroup(CL.rows);
+    const rows = [['Date','Time','Caller / Event','Details']];
+    for (const c of cards) rows.push([
+      new Date(c.t).toLocaleDateString(),
+      clTime(c.t),
+      c.title,
+      c.lines.join(' | ')
+    ]);
+    const csv = rows.map(r => r.map(v => '"' + String(v ?? '').replace(/"/g,'""') + '"').join(',')).join('\r\n');
+    const blob = new Blob([csv], {type:'text/csv;charset=utf-8'});
+    const url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = 'vault-call-logs-' + new Date().toISOString().slice(0,10) + '.csv';
+    document.body.append(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    toast('Call log CSV exported.');
+  }
+
+  function renderCalls(root) {
+    if (!CL.pass) {
+      const pass = h('input', { type: 'password', id: 'clPass', autocomplete: 'off' });
+      const go = async () => {
+        if (!pass.value) return; CL.pass = pass.value; CL.keys.clear();
+        btn.disabled = true; btn.textContent = 'Unlocking…';
+        try { await clLoad(); } catch (e) { clLock(); btn.disabled = false; btn.textContent = 'Unlock'; toast(e.message === 'wrong-passphrase' ? 'Wrong passphrase.' : e.message, 'bad'); return; }
+        renderTab();
+        clWatch(); clearInterval(CL.timer); CL.timer = setInterval(() => { if (!(CL.pass && S.tab === 'calls' && !document.hidden)) return; if (!CL.live && (clPending() || ++CL.tick % 3 === 0)) clRefresh(true); else if (CL.live) clPaint(); }, 20000);
+      };
+      const btn = h('button', { class: 'btn primary', type: 'button', onclick: go }, 'Unlock');
+      pass.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+      root.append(h('div', { class: 'card', style: 'max-width:420px' },
+        h('b', {}, 'Calls'), h('p', { class: 'muted small' }, 'The call log is encrypted on your phone. Enter the call log passphrase to open it. It is never saved.'),
+        h('label', { class: 'field' }, 'Call log passphrase', pass), h('div', { class: 'mt' }, btn)));
+      return;
+    }
+
+    const minsIn = h('input', { type: 'number', min: '5', max: '720', placeholder: 'Minutes', id: 'clMins', style: 'max-width:110px' });
+    const reply = h('textarea', { id: 'clReply', rows: '2', maxlength: '300', placeholder: 'Optional reply callers get, e.g. "I am busy right now, I will call you back soon." Leave empty for the default message.' });
+    const presets = ['I am in a meeting. I will call you back soon.', 'I am driving. Please text me and I will reply.', 'I am busy at work. Please call after some time.'];
+    const busy = (m) => { const msg = reply.value.trim(); const o = { c: 'busy', m }; if (msg) o.msg = msg; clSend(o, 'Sent: handle calls for ' + (m >= 60 ? m / 60 + ' h' : m + ' min') + (msg ? ' with your custom reply.' : '.')); };
+
+    const to = h('input', { type: 'text', id: 'clTo', inputmode: 'tel', placeholder: 'Phone number, e.g. +919876543210', autocomplete: 'off' });
+    const text = h('textarea', { id: 'clText', rows: '3', maxlength: '480', placeholder: 'Text to send from your phone' });
+    const sendSms = async () => {
+      const n = to.value.replace(/[\s-]/g, ''), t = text.value.trim();
+      if (!/^\+?\d{5,15}$/.test(n)) { toast('Enter a valid phone number.', 'bad'); return; }
+      if (!t) { toast('Write the text first.', 'bad'); return; }
+      if (!confirm('Send this text from your phone to ' + n + '?\n\n' + t)) return;
+      if (await clSend({ c: 'sms', to: n, text: t }, 'Sent: text to ' + n + '.')) text.value = '';
+    };
+
+    root.append(
+      h('div', { class: 'row gap wrap', style: 'margin-bottom:12px' },
+        h('b', {}, 'Calls'), h('span', { class: 'muted small', id: 'clStatus' }, CL.live ? 'Live' : 'Updated ' + clTime(Date.now())), h('span', { class: 'sp' }),
+        h('button', { class: 'btn tiny', type: 'button', onclick: () => clRefresh(false) }, 'Refresh'),
+        h('button', { class: 'btn tiny', type: 'button', onclick: () => clExport() }, 'Export CSV'),
+        h('button', { class: 'btn tiny', type: 'button', onclick: () => { clLock(); renderTab(); } }, 'Lock')),
+      h('div', { class: 'card' },
+        h('b', {}, 'Handle calls'), h('div', { class: 'muted small' }, 'The time counts from the moment you press the button, even if the phone picks it up a few minutes later.'),
+        h('div', { class: 'row gap wrap mt' },
+          [30, 60, 120, 240].map((m) => h('button', { class: 'btn', type: 'button', onclick: () => busy(m) }, m < 60 ? m + ' min' : m / 60 + (m === 60 ? ' hour' : ' hours'))),
+          minsIn, h('button', { class: 'btn', type: 'button', onclick: () => { const m = Math.round(Number(minsIn.value)); if (!(m >= 5 && m <= 720)) { toast('Enter 5 to 720 minutes.', 'bad'); return; } busy(m); } }, 'Go'),
+          h('button', { class: 'btn danger', type: 'button', onclick: () => clSend({ c: 'stop' }, 'Sent: back to normal.') }, 'I’m back')),
+        h('label', { class: 'field' }, 'Custom reply for callers (used by the buttons above)', reply),
+        h('div', { class: 'row gap wrap', style: 'margin-top:6px' }, presets.map((p) => h('button', { class: 'btn tiny ghost', type: 'button', onclick: () => { reply.value = p; } }, p.split('.')[0])))),
+      h('div', { class: 'card' },
+        h('b', {}, 'Phone controls'),
+        h('div', { class: 'muted small' }, 'Ringer mode. Silent needs Do Not Disturb access for Pickup on the phone, otherwise the phone uses vibrate.'),
+        h('div', { class: 'row gap wrap mt' },
+          [['normal', 'Normal'], ['vibrate', 'Vibrate'], ['silent', 'Silent']].map(([m, l]) => h('button', { class: 'btn', type: 'button', onclick: () => clSend({ c: 'ringer', mode: m }, 'Sent: ringer ' + m + '.') }, l))),
+        h('div', { class: 'muted small', style: 'margin-top:12px' }, 'Offline mode stops the phone listening to this website, so it can only be turned back off on the phone (widget, quick-settings tile or the app).'),
+        h('div', { class: 'mt' }, h('button', { class: 'btn danger', type: 'button', onclick: () => { if (confirm('Switch Pickup offline?\n\nThe phone will stop listening to this website. You must turn offline mode off on the phone itself.')) clSend({ c: 'offline' }, 'Sent: go offline.'); } }, 'Go offline'))),
+      h('div', { class: 'card' },
+        h('b', {}, 'Send a text from your phone'),
+        h('label', { class: 'field' }, 'To', to), h('label', { class: 'field' }, 'Message', text),
+        h('div', { class: 'mt' }, h('button', { class: 'btn primary', type: 'button', onclick: sendSms }, 'Send text')),
+        h('p', { class: 'muted small' }, 'Goes through your phone’s SIM, so normal SMS charges apply. Tap “Text” on any call below to fill the number.')),
+      h('div', { class: 'row gap wrap', style: 'margin-bottom:10px' },
+        h('input', { type: 'text', placeholder: 'Search calls by name or number', value: CL.q, style: 'flex:1;min-width:160px', oninput: (e) => { CL.q = e.target.value; clPaint(); } }),
+        h('select', { style: 'max-width:150px', onchange: (e) => { CL.f = e.target.value; clPaint(); } },
+          [['', 'All outcomes'], ['Answered', 'Answered'], ['Declined', 'Declined'], ['Texted', 'Texted'], ['Rang through', 'Rang through'], ['Silenced', 'Silenced']].map(([v, t]) => h('option', Object.assign({ value: v }, CL.f === v ? { selected: '' } : {}), t)))),
+      h('div', { id: 'clDyn' }),
+      h('div', { style: 'text-align:center;margin-top:14px' }, h('div', { class: 'muted small', style: 'margin-bottom:8px' }, 'Logs older than 6 days are deleted automatically.'), h('button', { class: 'btn tiny danger', type: 'button', onclick: async () => {
+        if (!CL.ids.length || !confirm('Delete all ' + CL.ids.length + ' log entries? This cannot be undone.')) return;
+        try { await NIR8Backend.callsDelete(CL.ids); await clRefresh(false); } catch { toast('Delete failed.', 'bad'); }
+      } }, 'Delete all logs')));
+    clPaint();
+
+// ── CONSOLIDATED PICKUP CALLS ──────────────────────────────
+window.openCalls=()=>{
+  if(!U||!auth.currentUser||auth.currentUser.email!==ADMIN_EMAIL)return toast('Administrator sign-in required.');
+  S.tab='calls';
+  const body=document.querySelector('#vault .vbody');if(body)body.style.display='none';
+  $('callsPane').style.display='block';
+  renderTab();
+};
+window.closeCalls=()=>{
+  S.tab='vault';
+  $('callsPane').style.display='none';
+  const body=document.querySelector('#vault .vbody');if(body)body.style.display='flex';
 };
 
 // ── BOOT ─────────────────────────────────────────────────
