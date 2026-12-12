@@ -50,3 +50,18 @@ Do not sync Android runtime permissions, notification grants, exact-alarm permis
 6. Enable server cleanup and verify pinned records survive. Never run broad deletes during migration.
 
 No production Firebase rules or services should be deployed until the token broker, App Check, Storage rules, migration and restore tests are complete.
+
+
+## Token broker implementation status
+
+The repository now contains a Firebase Functions v2 callable named `mintAppScopedToken` in `functions/src/index.ts`.
+It requires both a signed-in Firebase user and enforced Firebase App Check, maps the verified Firebase App ID to one of the three allowed app namespaces, and mints a custom token for the same Vault UID with only that `appId` claim. The Android app must exchange its existing Vault-authenticated session for this scoped token before accessing app data.
+
+Before deployment, configure these Firebase Functions parameters with the exact Firebase App IDs registered for each Android package:
+- `PICKUP_FIREBASE_APP_ID`
+- `MEDTIME_FIREBASE_APP_ID`
+- `ROADWAVE_FIREBASE_APP_ID`
+
+These are Firebase App IDs, not Android package names. Register/configure Play Integrity App Check for each Android app, add the corresponding Firebase SDK configuration to each Android project, and enable App Check enforcement for the callable. Do not deploy until all three IDs have been verified against Firebase Console and the Android app signing fingerprints are configured.
+
+The Vault web page remains an ordinary Firebase Email/Password client and does not receive an app-scoped claim. App data remains inaccessible to that web session. No service-account key is stored in source control or client applications.
