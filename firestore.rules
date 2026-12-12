@@ -70,6 +70,17 @@ service cloud.firestore {
       allow read, delete: if isPhone();
     }
 
+    // App data is isolated below each Vault user's Firebase UID and app namespace.
+    // The trusted token broker must mint app-scoped custom tokens after validating the
+    // Vault identity and Firebase App Check attestation. A normal Vault web token has no
+    // appId claim and therefore cannot read app records.
+    match /users/{uid}/apps/{appId}/{document=**} {
+      allow read, write: if signedIn()
+        && request.auth.uid == uid
+        && request.auth.token.appId == appId
+        && appId in ['pickup', 'medtime', 'roadwave'];
+    }
+
     // everything else is closed
     match /{document=**} {
       allow read, write: if false;
