@@ -21,14 +21,11 @@ service cloud.firestore {
     }
 
     // Vaults (client-side encrypted).
-    // A vault that has not been opened since this update (no 'authBound' field) stays readable so its owner can
-    // log in once and be migrated. The moment the owner logs in, the app writes authBound=true and from then on
-    // ONLY that owner can read, change or delete it. No manual rules change is needed after migration.
+    // Legacy documents without authBound remain readable only by their authenticated Vault owner,
+    // allowing the normal login migration without exposing encrypted vaults to anonymous visitors.
     match /vaults/{u} {
       // Every user owns their own Vault. The account 232615 also has admin permissions.
-      allow read: if ownsVault(u)
-                  || (u == '232615' && isAdmin())
-                  || (resource != null && !('authBound' in resource.data));
+      allow read: if ownsVault(u) || (u == '232615' && isAdmin());
       allow delete: if ownsVault(u) || (u == '232615' && isAdmin());
       allow create, update: if (ownsVault(u) || (u == '232615' && isAdmin()))
         && request.resource.data.authBound == true
