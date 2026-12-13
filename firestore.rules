@@ -4,7 +4,7 @@ service cloud.firestore {
 
     function signedIn() { return request.auth != null; }
     // Admin: the Email/Password account you created in Firebase Authentication.
-    function isAdmin() { return signedIn() && (request.auth.token.email == 'tvk.manojkumar15@gmail.com' || request.auth.token.email == '232615@vault.nir8.invalid'); }
+    function isAdmin() { return signedIn() && request.auth.uid in ['OZsXflHHvVSf3GPFjWaCkBinehG2', 'EsTjJPQyArUUKEeWURDTGNhJ1V23']; }
     // Phone: the account the Pickup app signs in with (Email/Password user phone@calls.nir8.invalid). It can only ADD call-log entries.
     function isPhone() { return signedIn() && request.auth.token.email == 'phone@calls.nir8.invalid'; }
     // Vault owner: sign-in account "<username>@vault.nir8.invalid" may only touch vaults/<username>
