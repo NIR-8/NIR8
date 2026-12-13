@@ -988,7 +988,7 @@
     import { REAL, REAL2 } from '/assets/js/anatomy-data.js';
 
     // =========================================================================
-    // 1. COMPLETE PHARMACOLOGY & 3D SIMULATION DATASET (10 MEDICATIONS)
+    // 1. COMPLETE PHARMACOLOGY & 3D SIMULATION DATASET (11 MEDICATIONS)
     // =========================================================================
     const MEDICATIONS = [
       {
@@ -1030,6 +1030,26 @@
         camPos: [-1.45, 1.05, 2.25],
         camTarget: [0.0, 0.95, -0.05],
         simType: 'gabapentin'
+      },
+      {
+        id: 'pregabalin',
+        name: 'Pregabalin',
+        pronounce: '/pre-GAB-uh-lin/',
+        drugClass: 'Gabapentinoid / Neuropathic Pain Agent',
+        category: 'Brain & Nerves',
+        organShort: 'Spinal Cord & Nerves',
+        targetSite: 'CNS Voltage-Gated Calcium Channels (α₂δ Subunit)',
+        nickname: 'The Signal Calmer',
+        eli5: 'Some damaged or overactive nerves send too many pain messages. Pregabalin attaches to a helper part of calcium channels and reduces the release of certain signal chemicals, which can quiet down those pain messages.',
+        clinical: 'Binds the α₂δ auxiliary subunit of presynaptic voltage-gated calcium channels in the central nervous system, reducing calcium-dependent release of excitatory neurotransmitters. It is not a direct GABA-receptor agonist.',
+        beforeText: 'Untreated: Excess excitatory signalling drives rapid, repeated pain impulses along spinal sensory pathways.',
+        afterText: 'With pregabalin: Reduced calcium-dependent transmitter release is represented by fewer, slower neural signal pulses.',
+        color: '#2dd4bf',
+        hex: 0x2dd4bf,
+        pinPos: [0.08, 0.94, -0.12],
+        camPos: [1.35, 1.05, 2.25],
+        camTarget: [0.05, 0.95, -0.05],
+        simType: 'pregabalin'
       },
       {
         id: 'levetiracetam',
@@ -1199,6 +1219,7 @@
     const FACTS = {
       valacyclovir: { use: 'Cold sores, genital herpes, shingles.', watch: 'Stay well hydrated; dose is adjusted in kidney impairment.' },
       gabapentin: { use: 'Nerve pain (e.g. after shingles), some seizures.', watch: 'Drowsiness and dizziness; do not stop abruptly; kidney dosing.' },
+      pregabalin: { use: 'Certain neuropathic pain conditions; fibromyalgia and adjunctive seizure treatment where approved.', watch: 'Dizziness, sleepiness, swelling and weight gain; kidney dose adjustment may be needed. Respiratory depression risk increases with opioids or other sedatives. Do not stop suddenly; taper with a clinician.' },
       levetiracetam: { use: 'Focal, myoclonic and tonic-clonic seizures.', watch: 'Mood or irritability changes; do not stop abruptly.' },
       eltrombopag: { use: 'Immune thrombocytopenia, hepatitis C–related low platelets, aplastic anemia.', watch: 'Liver injury risk: regular liver tests are needed.' },
       rosuvastatin: { use: 'High LDL cholesterol; lowering cardiovascular risk.', watch: 'Unexplained muscle pain or weakness; liver enzyme checks.' },
@@ -1214,7 +1235,7 @@
       levetiracetam: BRAIN, sertraline: BRAIN, citalopram: BRAIN, guanfacine: BRAIN,
       eltrombopag: ['marrowCore'], rosuvastatin: ['liver'],
       amlodipine: ['heart', 'aortaTube'], perindopril: ['heart', 'aortaTube'],
-      gabapentin: ['spinalCord'], valacyclovir: ['spinalCord']
+      gabapentin: ['spinalCord'], pregabalin: ['spinalCord'], valacyclovir: ['spinalCord']
     };
     const organBase = {};
 
@@ -1845,7 +1866,7 @@
       }
 
       // 2. GABAPENTIN: Hyper-Excitable Pain Spikes vs. Calmed Spinal Pulses
-      else if (med.simType === 'gabapentin') {
+      else if (med.simType === 'gabapentin' || med.simType === 'pregabalin') {
         const pulses = [];
         const geo = new THREE.SphereGeometry(0.022, 12, 12);
         for (let i = 0; i < 18; i++) {
@@ -2520,7 +2541,7 @@
       levetiracetam: ['brain'], sertraline: ['brain'], citalopram: ['brain'], guanfacine: ['brain'],
       eltrombopag: ['pelvis', 'skel'], rosuvastatin: ['liver', 'cardio'],
       amlodipine: ['heart', 'cardio'], perindopril: ['heart', 'cardio'],
-      gabapentin: ['cord', 'nerves'], valacyclovir: ['cord', 'nerves']
+      gabapentin: ['cord', 'nerves'], pregabalin: ['cord', 'nerves'], valacyclovir: ['cord', 'nerves']
     };
     function syncModeBtns() {
       const b = document.getElementById('btn-iso'), f = document.getElementById('btn-full');
