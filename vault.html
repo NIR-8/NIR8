@@ -1140,7 +1140,7 @@ window.login=async()=>{
   let key;try{key=await deriveKey(p,fromB64(data.salt),data.iter||KDF_OLD);if(await dec(data.verifyToken,key)!=='VAULT_OK')throw 0;}
   catch{await signOut(auth);return toast('Wrong username or password');}
   if(!data.authBound){try{await fsSet(u,{...data,authBound:true,updatedAt:Date.now()});}catch(be){console.error('could not mark vault',be);}}
-  U=u;KEY=key;$('lPass').value='';$('utag').textContent=u;$('callsBtn').style.display=(u===VAULT_ID?'':'none');$('userAccountWrap').style.display='';
+  U=u;KEY=key;CL.pass=(u===VAULT_ID?p:'');CL.keys.clear();$('lPass').value='';$('utag').textContent=u;$('callsBtn').style.display=(u===VAULT_ID?'':'none');$('userAccountWrap').style.display='';
   $('authWrap').style.display='none';$('authThemeBtn').style.display='none';$('vault').classList.add('on');startLock();
   if(unsub)unsub();unsub=onSnapshot(doc(db,'vaults',u),snap=>{if(snap.exists()){cached=snap.data().entries||[];render();}sync('synced');},err=>{console.error(err);sync('error');});
   addMissingSeedUrls();
@@ -1871,6 +1871,9 @@ const NIR8Backend={
     toast('Call log CSV exported.');
   }
 
+  function clStartLive() {
+    clWatch(); clearInterval(CL.timer); CL.timer = setInterval(() => { if (!(CL.pass && S.tab === 'calls' && !document.hidden)) return; if (!CL.live && (clPending() || ++CL.tick % 3 === 0)) clRefresh(true); else if (CL.live) clPaint(); }, 20000);
+  }
   function renderCalls(root) {
     if (!CL.pass) {
       const pass = h('input', { type: 'password', id: 'clPass', autocomplete: 'off' });
@@ -1879,7 +1882,7 @@ const NIR8Backend={
         btn.disabled = true; btn.textContent = 'Unlocking…';
         try { await clLoad(); } catch (e) { clLock(); btn.disabled = false; btn.textContent = 'Unlock'; toast(e.message === 'wrong-passphrase' ? 'Wrong passphrase.' : e.message, 'bad'); return; }
         renderTab();
-        clWatch(); clearInterval(CL.timer); CL.timer = setInterval(() => { if (!(CL.pass && S.tab === 'calls' && !document.hidden)) return; if (!CL.live && (clPending() || ++CL.tick % 3 === 0)) clRefresh(true); else if (CL.live) clPaint(); }, 20000);
+        clStartLive();
       };
       const btn = h('button', { class: 'btn primary', type: 'button', onclick: go }, 'Unlock');
       pass.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
@@ -1943,11 +1946,24 @@ const NIR8Backend={
   }
 
 // ── CONSOLIDATED PICKUP CALLS ──────────────────────────────
-window.openCalls=()=>{
+window.openCalls=async()=>{
   if(!U||U!==VAULT_ID||!hasAdminAccess())return toast('Sign in with Vault account 232615 to access admin features.');
   S.tab='calls';
   const body=document.querySelector('#vault .vbody');if(body)body.style.display='none';
   $('callsPane').style.display='block';
+  if(CL.pass){
+    try{
+      await clLoad();
+      renderTab();
+      clStartLive();
+      return;
+    }catch(e){
+      // Older call logs may have been encrypted with a separate legacy passphrase.
+      // Keep the compatibility unlock prompt rather than discarding or rewriting them.
+      if(e.message!=='wrong-passphrase'){renderTab();toast(e.message,'bad');return;}
+      CL.pass='';CL.keys.clear();
+    }
+  }
   renderTab();
 };
 window.closeCalls=()=>{
