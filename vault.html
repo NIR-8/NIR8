@@ -584,6 +584,7 @@ select.sel option{background:#0e0e1c}
       <div class="field"><label>Master Password</label><div class="iw"><input type="password" id="lPass" placeholder="your Vault master password" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()"/><button class="eye" onclick="vis('lPass')" tabindex="-1">👁</button></div></div>
       <button class="btn btn-p" id="loginBtn" onclick="login()">Unlock Vault</button>
       <button class="btn btn-g" onclick="go('regScreen')">Create a new Vault account</button>
+      <button class="btn btn-g" id="skipWelcomeBtn" onclick="skipWelcome()">Skip for now</button>
     </div>
 
 
@@ -598,6 +599,7 @@ select.sel option{background:#0e0e1c}
     <div class="tb-logo"><span class="ldot"></span>VAULT</div>
     <div class="tb-r">
       <div class="pill"><span class="sdot" id="sdot"></span><span id="slbl">synced</span></div>
+      <button class="btn tiny" id="connectVaultBtn" onclick="showVaultLogin()" style="display:none">Connect Vault</button>
       <div class="ltimer" id="ltimer">🔒 1:12</div>
       <button class="ib" id="themeBtn" onclick="toggleTheme()" title="Toggle dark / light mode">🌙</button>
       <button class="ib" id="callsBtn" onclick="openCalls()" title="Pickup calls and phone controls" style="display:none">☎</button>
@@ -807,7 +809,7 @@ import { getFirestore, doc, getDoc, setDoc, deleteDoc, onSnapshot, runTransactio
          collection, query, orderBy, limit, getDocs, addDoc }
   from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { getAuth, setPersistence, browserSessionPersistence, createUserWithEmailAndPassword,
-         signInWithEmailAndPassword, signOut, updatePassword, deleteUser,
+         signInWithEmailAndPassword, signOut, updatePassword, deleteUser, browserLocalPersistence,
          reauthenticateWithCredential, EmailAuthProvider }
   from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 
@@ -826,7 +828,7 @@ const ADMIN_EMAIL='tvk.manojkumar15@gmail.com';
 const VAULT_ID='232615';
 const ADMIN_VAULT_EMAIL=VAULT_ID+'@vault.nir8.invalid';
 function hasAdminAccess(){return !!auth.currentUser && (auth.currentUser.email===ADMIN_EMAIL || auth.currentUser.email===ADMIN_VAULT_EMAIL);}
-setPersistence(auth, browserSessionPersistence).catch(()=>{});
+setPersistence(auth, browserLocalPersistence).catch(e=>console.warn('Auth persistence unavailable',e));
 
 // ── CRYPTO — AES-256-GCM + PBKDF2 ───────────────────────
 const ENC=new TextEncoder(), DEC=new TextDecoder();
@@ -909,6 +911,14 @@ window.$  = $; // expose for inline onclick
 
 // ── STATE ────────────────────────────────────────────────
 let U=null, KEY=null, unsub=null, cached=[], activeCat='all', editId=null, editOrigPw=null, delId=null;
+const VAULT_ONBOARDING_KEY='nir8_vault_onboarding_done_v1';
+const VAULT_KEY_DB='nir8_vault_secure_session', VAULT_KEY_STORE='sessions';
+function openSessionDb(){return new Promise((resolve,reject)=>{const q=indexedDB.open(VAULT_KEY_DB,1);q.onupgradeneeded=()=>q.result.createObjectStore(VAULT_KEY_STORE);q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);});}
+async function saveRememberedSession(username,key){const dbi=await openSessionDb();await new Promise((resolve,reject)=>{const tx=dbi.transaction(VAULT_KEY_STORE,'readwrite');tx.objectStore(VAULT_KEY_STORE).put({username,key},'active');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});dbi.close();}
+async function readRememberedSession(){const dbi=await openSessionDb();const value=await new Promise((resolve,reject)=>{const tx=dbi.transaction(VAULT_KEY_STORE,'readonly');const q=tx.objectStore(VAULT_KEY_STORE).get('active');q.onsuccess=()=>resolve(q.result||null);q.onerror=()=>reject(q.error);});dbi.close();return value;}
+async function clearRememberedSession(){try{const dbi=await openSessionDb();await new Promise((resolve,reject)=>{const tx=dbi.transaction(VAULT_KEY_STORE,'readwrite');tx.objectStore(VAULT_KEY_STORE).delete('active');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});dbi.close();}catch(e){console.warn('Could not clear remembered Vault key',e);}}
+window.skipWelcome=()=>{try{localStorage.setItem(VAULT_ONBOARDING_KEY,'1');}catch{}$('authWrap').style.display='none';$('authThemeBtn').style.display='none';$('vault').classList.add('on');$('connectVaultBtn').style.display='';$('userAccountWrap').style.display='none';$('callsBtn').style.display='none';toast('Continuing without connecting a Vault account');};
+window.showVaultLogin=()=>{$('authWrap').style.display='';$('authThemeBtn').style.display='';$('vault').classList.remove('on');$('connectVaultBtn').style.display='none';$('userAccountWrap').style.display='';go('userLoginScreen');};
 
 // ── ACCOUNT MENU (Change Password / Delete Account) ──────
 window.toggleUMenu=()=>{ $('umenu').classList.toggle('on'); };
@@ -1141,6 +1151,7 @@ window.login=async()=>{
   catch{await signOut(auth);return toast('Wrong username or password');}
   if(!data.authBound){try{await fsSet(u,{...data,authBound:true,updatedAt:Date.now()});}catch(be){console.error('could not mark vault',be);}}
   U=u;KEY=key;CL.pass=(u===VAULT_ID?p:'');CL.keys.clear();$('lPass').value='';$('utag').textContent=u;$('callsBtn').style.display=(u===VAULT_ID?'':'none');$('userAccountWrap').style.display='';
+  try{await saveRememberedSession(u,key);localStorage.setItem(VAULT_ONBOARDING_KEY,'1');}catch(se){console.warn('Secure session remember unavailable',se);}
   $('authWrap').style.display='none';$('authThemeBtn').style.display='none';$('vault').classList.add('on');startLock();
   if(unsub)unsub();unsub=onSnapshot(doc(db,'vaults',u),snap=>{if(snap.exists()){cached=snap.data().entries||[];render();}sync('synced');},err=>{console.error(err);sync('error');});
   addMissingSeedUrls();
@@ -1154,12 +1165,14 @@ window.logout=()=>{
   if(window.__clipT){ clearTimeout(window.__clipT); navigator.clipboard.writeText('').catch(()=>{}); window.__clipT=null; }
   signOut(auth).catch(()=>{});
   U=null;KEY=null;cached=[];
+  clearRememberedSession();
   $('userAccountWrap').style.display='';
   $('callsPane').style.display='none';
   const body=document.querySelector('#vault .vbody');if(body)body.style.display='flex';
   $('vault').classList.remove('on');
   $('authWrap').style.display='';
   $('authThemeBtn').style.display='';
+  $('connectVaultBtn').style.display='none';
   go('userLoginScreen'); toast('Session locked 🔒');
 };
 
@@ -1973,7 +1986,30 @@ window.closeCalls=()=>{
 };
 
 // ── BOOT ─────────────────────────────────────────────────
-go('userLoginScreen');
+async function bootVault(){
+  let remembered=null;
+  try{remembered=await readRememberedSession();}catch(e){console.warn('Remembered session unavailable',e);}
+  if(remembered?.username&&remembered?.key&&auth.currentUser){
+    try{
+      const data=await fsGet(remembered.username);
+      if(data&&await dec(data.verifyToken,remembered.key)==='VAULT_OK'){
+        U=remembered.username;KEY=remembered.key;cached=data.entries||[];CL.pass='';CL.keys.clear();
+        $('utag').textContent=U;$('callsBtn').style.display=(U===VAULT_ID?'':'none');
+        $('userAccountWrap').style.display='';$('authWrap').style.display='none';$('authThemeBtn').style.display='none';$('vault').classList.add('on');
+        startLock();
+        if(unsub)unsub();unsub=onSnapshot(doc(db,'vaults',U),snap=>{if(snap.exists()){cached=snap.data().entries||[];render();}sync('synced');},err=>{console.error(err);sync('error');});
+        render();addMissingSeedUrls();return;
+      }
+    }catch(e){console.warn('Could not restore remembered Vault session',e);}
+  }
+  if(localStorage.getItem(VAULT_ONBOARDING_KEY)==='1'){
+    $('authWrap').style.display='none';$('authThemeBtn').style.display='none';$('vault').classList.add('on');
+    $('connectVaultBtn').style.display='';$('userAccountWrap').style.display='none';$('callsBtn').style.display='none';
+    sync('guest');return;
+  }
+  go('userLoginScreen');
+}
+bootVault();
 </script>
 </body>
 </html>
