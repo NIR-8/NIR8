@@ -67,6 +67,27 @@ service cloud.firestore {
       allow read, delete: if isPhone();
     }
 
+    // MedTime application records are isolated by Firebase Auth UID.
+    // Each account may access only its own medicines, dose history, settings and
+    // compressed medicine-photo documents. Photo payloads are capped below the
+    // Firestore 1 MiB document limit; no public or cross-user access is granted.
+    match /users/{userId}/apps/medtime/{collection}/{documentId} {
+      function ownsMedTimeAccount() {
+        return signedIn() && request.auth.uid == userId;
+      }
+      function allowedMedTimeCollection() {
+        return collection in ['medicines', 'history', 'settings', 'photos'];
+      }
+      allow read: if ownsMedTimeAccount() && allowedMedTimeCollection();
+      allow create, update: if ownsMedTimeAccount()
+        && allowedMedTimeCollection()
+        && request.resource.data.keys().hasOnly(['payload'])
+        && request.resource.data.keys().hasAll(['payload'])
+        && request.resource.data.payload is string
+        && request.resource.data.payload.size() <= 700000;
+      allow delete: if ownsMedTimeAccount() && allowedMedTimeCollection();
+    }
+
     // everything else is closed
     match /{document=**} {
       allow read, write: if false;
