@@ -1,0 +1,61 @@
+/* Shared NIR8 vibrant clinical visual system — anatomy explorer + calculator backdrop */
+:root {
+  --nir-violet: #8b5cf6;
+  --nir-pink: #f472b6;
+  --nir-cyan: #22d3ee;
+  --nir-teal: #2dd4bf;
+  --nir-amber: #fbbf24;
+  --nir-coral: #fb7185;
+}
+/* Anatomy explorer: rich multi-colour studio instead of a single cyan hologram */
+#webgl-container {
+  background:
+    radial-gradient(ellipse at 18% 22%, rgba(168,85,247,.34), transparent 42%),
+    radial-gradient(ellipse at 82% 18%, rgba(34,211,238,.25), transparent 38%),
+    radial-gradient(ellipse at 76% 78%, rgba(244,114,182,.22), transparent 42%),
+    radial-gradient(ellipse at 22% 82%, rgba(251,191,36,.13), transparent 38%),
+    linear-gradient(145deg,#090d29 0%,#11143b 48%,#080d25 100%);
+}
+.clinical-hud-grid {
+  background-image:
+    linear-gradient(to right, rgba(167,139,250,.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(34,211,238,.04) 1px, transparent 1px);
+}
+.brand-card { border-color: rgba(167,139,250,.48); box-shadow: 0 12px 36px rgba(91,33,182,.22),0 12px 32px rgba(0,0,0,.48); }
+.brand-tag,.moa-sim-label,.exp-heading { color:#67e8f9; }
+.live-beacon { background:#a78bfa; box-shadow:0 0 12px #a78bfa; }
+.hud-btn.active,.cat-btn.active { background:linear-gradient(120deg,rgba(139,92,246,.34),rgba(34,211,238,.2)); border-color:#a78bfa; }
+.med-card-btn.active { background:linear-gradient(115deg,rgba(139,92,246,.28),rgba(244,114,182,.15)); border-color:#c084fc; box-shadow:0 0 20px rgba(168,85,247,.2); }
+.moa-simulator-box { border-color:rgba(167,139,250,.42); background:linear-gradient(135deg,rgba(76,29,149,.22),rgba(8,145,178,.12)); }
+.explanation-block { border-left-color:#c084fc; background:linear-gradient(110deg,rgba(139,92,246,.16),rgba(15,23,42,.58)); }
+.target-organ-bar { border-color:rgba(34,211,238,.32); background:rgba(8,145,178,.12); }
+.pin-pill { background:rgba(15,12,42,.9); }
+.pin-label-wrap:hover .pin-pill,.pin-label-wrap.active .pin-pill { background:linear-gradient(110deg,#7c3aed,#0891b2); }
+.inspector-sheet { border-color:rgba(192,132,252,.38); box-shadow:0 22px 54px rgba(0,0,0,.62),0 0 32px rgba(139,92,246,.12); }
+/* NIR8 home/calculator backdrop: colourful atmospheric layers remain behind readable cards */
+html { background:#080d27; }
+#bgGradient {
+  background:
+    radial-gradient(ellipse 48% 42% at 14% 16%,rgba(139,92,246,.62),transparent 76%),
+    radial-gradient(ellipse 46% 42% at 88% 18%,rgba(34,211,238,.43),transparent 74%),
+    radial-gradient(ellipse 48% 48% at 82% 88%,rgba(244,114,182,.35),transparent 76%),
+    radial-gradient(ellipse 42% 40% at 12% 86%,rgba(251,191,36,.22),transparent 76%),
+    linear-gradient(145deg,#0a1030 0%,#10183b 48%,#080d27 100%);
+  background-size:150% 150%,150% 150%,150% 150%,150% 150%,100% 100%;
+  animation:nirVibrantDrift 22s ease-in-out infinite alternate;
+}
+@keyframes nirVibrantDrift {
+  from { background-position:0% 0%,100% 0%,100% 100%,0% 100%,center; }
+  to { background-position:24% 18%,78% 24%,72% 78%,18% 82%,center; }
+}
+html[data-bg="day"] { background:#e8e8ff; }
+html[data-bg="day"] #bgGradient {
+  background:
+    radial-gradient(ellipse 48% 42% at 14% 16%,rgba(196,181,253,.8),transparent 76%),
+    radial-gradient(ellipse 46% 42% at 88% 18%,rgba(165,243,252,.72),transparent 74%),
+    radial-gradient(ellipse 48% 48% at 82% 88%,rgba(251,207,232,.75),transparent 76%),
+    radial-gradient(ellipse 42% 40% at 12% 86%,rgba(253,230,138,.5),transparent 76%),
+    linear-gradient(145deg,#f1edff 0%,#e5f4ff 52%,#fff0f6 100%);
+}
+@media (prefers-reduced-motion:reduce) { #bgGradient { animation:none; } }
+@media print { #bgGradient { animation:none; } }
