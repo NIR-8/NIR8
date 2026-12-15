@@ -810,7 +810,7 @@ import { getFirestore, doc, getDoc, setDoc, deleteDoc, onSnapshot, runTransactio
   from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { getAuth, setPersistence, browserSessionPersistence, createUserWithEmailAndPassword,
          signInWithEmailAndPassword, signOut, updatePassword, deleteUser, browserLocalPersistence,
-         reauthenticateWithCredential, EmailAuthProvider }
+         reauthenticateWithCredential, EmailAuthProvider, onAuthStateChanged }
   from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 
 // ── FIREBASE CONFIG ──────────────────────────────────────
@@ -1987,6 +1987,7 @@ window.closeCalls=()=>{
 
 // ── BOOT ─────────────────────────────────────────────────
 async function bootVault(){
+  await new Promise(resolve=>{let stop=onAuthStateChanged(auth,()=>{stop();resolve();});});
   let remembered=null;
   try{remembered=await readRememberedSession();}catch(e){console.warn('Remembered session unavailable',e);}
   if(remembered?.username&&remembered?.key&&auth.currentUser){
