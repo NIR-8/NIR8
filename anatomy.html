@@ -1259,7 +1259,7 @@
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
+    renderer.toneMappingExposure = 1.05;
     webglContainer.appendChild(renderer.domElement);
 
     // CSS2DRenderer for crisp HTML anatomical labels
@@ -1274,9 +1274,9 @@
 
     const bloomPass = new UnrealBloomPass(
       new THREE.Vector2(window.innerWidth, window.innerHeight),
-      0.62, // strength
-      0.55, // radius
-      0.72  // threshold so only emissive organs/nodes glow cleanly
+      0.34, // restrained bloom keeps real tissue surfaces readable
+      0.38, // tighter halo around highlighted structures
+      0.88  // only the brightest highlights should bloom
     );
     composer.addPass(bloomPass);
 
@@ -1295,13 +1295,14 @@
       camAnim.active = false;
     });
 
-    // Clinical Studio Lighting
-    scene.add(new THREE.AmbientLight(0x1e3a5f, 0.9));
-    const keyLight = new THREE.DirectionalLight(0x7dd3fc, 1.35);
+    // Neutral clinical studio lighting: natural tissue colors, soft highlights,
+    // and enough rim separation to keep the translucent body readable.
+    scene.add(new THREE.AmbientLight(0x87919b, 1.05));
+    const keyLight = new THREE.DirectionalLight(0xffe8dc, 1.45);
     keyLight.position.set(2.5, 4.5, 3.5);
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0x2dd4bf, 0.95);
+    const rimLight = new THREE.DirectionalLight(0x9aafbd, 0.62);
     rimLight.position.set(-3.5, 2.0, -3.0);
     scene.add(rimLight);
 
@@ -1764,18 +1765,36 @@
           const m = new THREE.Mesh(g, mat); m.position.copy(c); grp.add(m); return m;
         };
         const old = { brain: anatomy.brainGroup, heart: anatomy.heart, liver: anatomy.liver, cord: anatomy.spinalCord };
-        const mats = { brain: anatomy.leftHemi.material, heart: anatomy.heart.material, liver: anatomy.liver.material, cord: anatomy.spinalCord.material, marrow: anatomy.marrowCore.material };
+        // Natural, non-emissive tissue materials for the embedded anatomical meshes.
+        // The holographic body remains a navigation silhouette; organs use subdued
+        // clinical colors and rough surfaces so their actual geometry stays legible.
+        const tissue = (color, roughness = 0.82) => new THREE.MeshStandardMaterial({
+          color, roughness, metalness: 0.0, side: THREE.DoubleSide
+        });
+        const mats = {
+          brain: tissue(0xb98783, 0.88),
+          heart: tissue(0x8f4549, 0.72),
+          liver: tissue(0x70463b, 0.86),
+          cord: tissue(0xd2b58f, 0.9),
+          marrow: tissue(0xad685a, 0.84)
+        };
         Object.values(old).forEach((o) => { o.visible = false; });
         anatomy.leftHemi = mk('brain', mats.brain);
         anatomy.heart = mk('heart', mats.heart);
         anatomy.liver = mk('liver', mats.liver);
         anatomy.spinalCord = mk('spine', mats.cord);
         const pelvisMesh = mk('pelvis', mats.marrow);
-        mk('vessels', new THREE.MeshBasicMaterial({ color: 0xfb7185, transparent: true, opacity: 0.2, depthWrite: false }));
+        mk('vessels', new THREE.MeshStandardMaterial({
+          color: 0x8f3e45, roughness: 0.78, metalness: 0.0,
+          transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide
+        }));
         const lay = {};
-        const L = (k, col, op) => mk(k, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, depthWrite: false }), REAL2);
-        lay.bones = L('bones', 0xcbd5e1, 0.22); lay.lungs = L('lungs', 0x60a5fa, 0.16);
-        lay.kidneys = L('kidneys', 0xf59e0b, 0.35); lay.gut = L('gut', 0xfda4af, 0.14);
+        const L = (k, col, op) => mk(k, new THREE.MeshStandardMaterial({
+          color: col, roughness: 0.88, metalness: 0.0,
+          transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide
+        }), REAL2);
+        lay.bones = L('bones', 0xd8cdbb, 0.34); lay.lungs = L('lungs', 0xa77d78, 0.25);
+        lay.kidneys = L('kidneys', 0x8f514b, 0.42); lay.gut = L('gut', 0xc18d7a, 0.22);
         lay.vessels = grp.children[grp.children.length - 5];
         ['kidneys', 'gut', 'vessels'].forEach((k) => { lay[k].visible = false; });
         masterGroup.add(grp);
