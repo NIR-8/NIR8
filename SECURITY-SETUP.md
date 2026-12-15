@@ -20,6 +20,12 @@ Migrating existing vaults (automatic, per vault):
 5. Users: change your vault password once after migrating (upgrades key stretching to 600k iterations).
    New passwords must be 12+ characters.
 
+## MedTime cloud sync (added)
+MedTime stores its medicines, six-day dose history, schedule settings and compressed medicine photos in the authenticated user's own Firestore path:
+`users/{Firebase Auth UID}/apps/medtime/{medicines|history|settings|photos}/{documentId}`.
+
+The matching owner-only rules are now in `firestore.rules` (NIR8 PR #25). **Publish the updated Firestore rules to Firebase project `onekey-5067d`** before expecting MedTime OneVault sync to work. The rules require the signed-in Firebase UID to match the path UID, allow only the four MedTime collections, and limit each JSON payload to 700,000 characters. They do not grant public access.
+
 ## Then
 - Deploy the whole folder (the updated `_headers` adds CSPs for vault/admin).
 - In Google Cloud Console -> APIs & Services -> Credentials, restrict the browser API key to your site's HTTP referrer(s)
