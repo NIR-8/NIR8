@@ -321,12 +321,12 @@
     });
 
     // Clinical Studio Lighting
-    scene.add(new THREE.AmbientLight(0x1e3a5f, 0.9));
-    const keyLight = new THREE.DirectionalLight(0x7dd3fc, 1.35);
+    scene.add(new THREE.AmbientLight(0x7864b8, 1.08));
+    const keyLight = new THREE.DirectionalLight(0xffd1e8, 1.55);
     keyLight.position.set(2.5, 4.5, 3.5);
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0x2dd4bf, 0.95);
+    const rimLight = new THREE.DirectionalLight(0x67e8f9, 1.15);
     rimLight.position.set(-3.5, 2.0, -3.0);
     scene.add(rimLight);
 
@@ -338,9 +338,9 @@
     // =========================================================================
     const holoShaderUniforms = {
       uTime: { value: 0 },
-      uBaseColor: { value: new THREE.Color(0x0b2545) },
-      uRimColor: { value: new THREE.Color(0x38bdf8) },
-      uScanColor: { value: new THREE.Color(0x2dd4bf) }
+      uBaseColor: { value: new THREE.Color(0x21134f) },
+      uRimColor: { value: new THREE.Color(0xf0abfc) },
+      uScanColor: { value: new THREE.Color(0x67e8f9) }
     };
 
     const holoFresnelMaterial = new THREE.ShaderMaterial({
@@ -504,9 +504,9 @@
         geo.computeVertexNormals();
 
         const mat = new THREE.MeshStandardMaterial({
-          color: 0x38bdf8,
-          emissive: 0x0284c7,
-          emissiveIntensity: 0.55,
+          color: 0xc084fc,
+          emissive: 0x7e22ce,
+          emissiveIntensity: 0.34,
           roughness: 0.35,
           metalness: 0.1,
           transparent: true,
@@ -525,9 +525,9 @@
       // Cerebellum
       const cerebGeo = new THREE.SphereGeometry(0.085, 20, 20);
       const cerebMat = new THREE.MeshStandardMaterial({
-        color: 0x60a5fa,
-        emissive: 0x1d4ed8,
-        emissiveIntensity: 0.5,
+        color: 0xf0abfc,
+        emissive: 0xa21caf,
+        emissiveIntensity: 0.32,
         transparent: true,
         opacity: 0.65
       });
@@ -637,9 +637,9 @@
       heartGeo.computeVertexNormals();
 
       const heartMat = new THREE.MeshStandardMaterial({
-        color: 0xf43f5e,
-        emissive: 0xe11d48,
-        emissiveIntensity: 0.78,
+        color: 0xfb7185,
+        emissive: 0xbe123c,
+        emissiveIntensity: 0.42,
         roughness: 0.3,
         transparent: true,
         opacity: 0.82
@@ -651,9 +651,9 @@
 
       // Aortic Arch, Descending Aorta, Carotids, & Iliac/Femoral Arteries
       const vesselMat = new THREE.MeshStandardMaterial({
-        color: 0xfb7185,
-        emissive: 0xbe123c,
-        emissiveIntensity: 0.55,
+        color: 0xf973a8,
+        emissive: 0x9d174d,
+        emissiveIntensity: 0.3,
         transparent: true,
         opacity: 0.55
       });
@@ -704,9 +704,9 @@
       liverGeo.computeVertexNormals();
 
       const liverMat = new THREE.MeshStandardMaterial({
-        color: 0x38bdf8,
-        emissive: 0x0369a1,
-        emissiveIntensity: 0.45,
+        color: 0xf59e0b,
+        emissive: 0xb45309,
+        emissiveIntensity: 0.28,
         transparent: true,
         opacity: 0.56
       });
@@ -723,9 +723,9 @@
         opacity: 0.2
       });
       const marrowMat = new THREE.MeshStandardMaterial({
-        color: 0xfbbf24,
-        emissive: 0xd97706,
-        emissiveIntensity: 0.65,
+        color: 0xfde047,
+        emissive: 0xca8a04,
+        emissiveIntensity: 0.38,
         transparent: true,
         opacity: 0.72
       });
