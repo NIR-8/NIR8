@@ -584,7 +584,6 @@ select.sel option{background:#0e0e1c}
       <div class="field"><label>Master Password</label><div class="iw"><input type="password" id="lPass" placeholder="your Vault master password" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()"/><button class="eye" onclick="vis('lPass')" tabindex="-1">👁</button></div></div>
       <button class="btn btn-p" id="loginBtn" onclick="login()">Unlock Vault</button>
       <button class="btn btn-g" onclick="go('regScreen')">Create a new Vault account</button>
-      <button class="btn btn-g" id="skipWelcomeBtn" onclick="skipWelcome()">Skip for now</button>
     </div>
 
 
@@ -599,7 +598,6 @@ select.sel option{background:#0e0e1c}
     <div class="tb-logo"><span class="ldot"></span>VAULT</div>
     <div class="tb-r">
       <div class="pill"><span class="sdot" id="sdot"></span><span id="slbl">synced</span></div>
-      <button class="btn tiny" id="connectVaultBtn" onclick="showVaultLogin()" style="display:none">Connect Vault</button>
       <div class="ltimer" id="ltimer">🔒 1:12</div>
       <button class="ib" id="themeBtn" onclick="toggleTheme()" title="Toggle dark / light mode">🌙</button>
       <button class="ib" id="callsBtn" onclick="openCalls()" title="Pickup calls and phone controls" style="display:none">☎</button>
@@ -911,14 +909,11 @@ window.$  = $; // expose for inline onclick
 
 // ── STATE ────────────────────────────────────────────────
 let U=null, KEY=null, unsub=null, cached=[], activeCat='all', editId=null, editOrigPw=null, delId=null;
-const VAULT_ONBOARDING_KEY='nir8_vault_onboarding_done_v1';
 const VAULT_KEY_DB='nir8_vault_secure_session', VAULT_KEY_STORE='sessions';
 function openSessionDb(){return new Promise((resolve,reject)=>{const q=indexedDB.open(VAULT_KEY_DB,1);q.onupgradeneeded=()=>q.result.createObjectStore(VAULT_KEY_STORE);q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);});}
 async function saveRememberedSession(username,key){const dbi=await openSessionDb();await new Promise((resolve,reject)=>{const tx=dbi.transaction(VAULT_KEY_STORE,'readwrite');tx.objectStore(VAULT_KEY_STORE).put({username,key},'active');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});dbi.close();}
 async function readRememberedSession(){const dbi=await openSessionDb();const value=await new Promise((resolve,reject)=>{const tx=dbi.transaction(VAULT_KEY_STORE,'readonly');const q=tx.objectStore(VAULT_KEY_STORE).get('active');q.onsuccess=()=>resolve(q.result||null);q.onerror=()=>reject(q.error);});dbi.close();return value;}
 async function clearRememberedSession(){try{const dbi=await openSessionDb();await new Promise((resolve,reject)=>{const tx=dbi.transaction(VAULT_KEY_STORE,'readwrite');tx.objectStore(VAULT_KEY_STORE).delete('active');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});dbi.close();}catch(e){console.warn('Could not clear remembered Vault key',e);}}
-window.skipWelcome=()=>{try{localStorage.setItem(VAULT_ONBOARDING_KEY,'1');}catch{}$('authWrap').style.display='none';$('authThemeBtn').style.display='none';$('vault').classList.add('on');$('connectVaultBtn').style.display='';$('userAccountWrap').style.display='none';$('callsBtn').style.display='none';toast('Continuing without connecting a Vault account');};
-window.showVaultLogin=()=>{$('authWrap').style.display='';$('authThemeBtn').style.display='';$('vault').classList.remove('on');$('connectVaultBtn').style.display='none';$('userAccountWrap').style.display='';go('userLoginScreen');};
 
 // ── ACCOUNT MENU (Change Password / Delete Account) ──────
 window.toggleUMenu=()=>{ $('umenu').classList.toggle('on'); };
@@ -1151,7 +1146,7 @@ window.login=async()=>{
   catch{await signOut(auth);return toast('Wrong username or password');}
   if(!data.authBound){try{await fsSet(u,{...data,authBound:true,updatedAt:Date.now()});}catch(be){console.error('could not mark vault',be);}}
   U=u;KEY=key;CL.pass=(u===VAULT_ID?p:'');CL.keys.clear();$('lPass').value='';$('utag').textContent=u;$('callsBtn').style.display=(u===VAULT_ID?'':'none');$('userAccountWrap').style.display='';
-  try{await saveRememberedSession(u,key);localStorage.setItem(VAULT_ONBOARDING_KEY,'1');}catch(se){console.warn('Secure session remember unavailable',se);}
+  try{await saveRememberedSession(u,key);}catch(se){console.warn('Secure session remember unavailable',se);}
   $('authWrap').style.display='none';$('authThemeBtn').style.display='none';$('vault').classList.add('on');startLock();
   if(unsub)unsub();unsub=onSnapshot(doc(db,'vaults',u),snap=>{if(snap.exists()){cached=snap.data().entries||[];render();}sync('synced');},err=>{console.error(err);sync('error');});
   addMissingSeedUrls();
@@ -1172,7 +1167,6 @@ window.logout=()=>{
   $('vault').classList.remove('on');
   $('authWrap').style.display='';
   $('authThemeBtn').style.display='';
-  $('connectVaultBtn').style.display='none';
   go('userLoginScreen'); toast('Session locked 🔒');
 };
 
@@ -2002,11 +1996,6 @@ async function bootVault(){
         render();addMissingSeedUrls();return;
       }
     }catch(e){console.warn('Could not restore remembered Vault session',e);}
-  }
-  if(localStorage.getItem(VAULT_ONBOARDING_KEY)==='1'){
-    $('authWrap').style.display='none';$('authThemeBtn').style.display='none';$('vault').classList.add('on');
-    $('connectVaultBtn').style.display='';$('userAccountWrap').style.display='none';$('callsBtn').style.display='none';
-    sync('guest');return;
   }
   go('userLoginScreen');
 }
