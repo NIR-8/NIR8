@@ -26,7 +26,7 @@
   --aglow:rgba(200,251,74,0.28);
   --danger:#ff4d6a;
   --warn:#ffd32a;
-  --safe:#7aad30;
+  --safe:#157347;
   --blur:saturate(180%) blur(22px);
   --mono:'DM Mono',monospace;
   --sans:'Syne',sans-serif;
@@ -51,7 +51,7 @@
   --aglow:rgba(126,166,22,0.30);
   --danger:#d6304a;
   --warn:#b8860b;
-  --safe:#4c7a1a;
+  --safe:#157347;
 }
 :root[data-theme="light"] #bg{
   background:
@@ -124,6 +124,7 @@ body{background:var(--bg);color:var(--text);font-family:var(--mono);-webkit-font
   box-shadow:0 0 12px var(--accent);animation:glow 2.2s ease-in-out infinite;
   flex-shrink:0;
 }
+.vault-mark{width:19px;height:19px;flex-shrink:0;color:var(--accent);}
 .stitle{font-family:var(--sans);font-weight:800;font-size:30px;line-height:1.1;margin-bottom:8px}
 .ssub{font-size:11px;color:var(--muted);margin-bottom:28px;line-height:1.8}
 
@@ -551,7 +552,7 @@ select.sel option{background:#0e0e1c}
 
     <!-- REGISTER -->
     <div id="regScreen" class="screen">
-      <div class="logo"><span class="ldot"></span>VAULT</div>
+      <div class="logo"><svg class="vault-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 20 5.8v5.9c0 5.2-3.4 8.6-8 10.8-4.6-2.2-8-5.6-8-10.8V5.8L12 2.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><rect x="8.2" y="10.2" width="7.6" height="6.1" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 10.2V8.5a2 2 0 0 1 4 0v1.7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>VAULT</span></div>
       <div class="stitle">Create your<br>master vault.</div>
       <p class="ssub">One password encrypts everything. Synced across every device.</p>
       <div class="notice">🔐 AES-256-GCM encrypted. Your master password never leaves this device.</div>
@@ -577,7 +578,7 @@ select.sel option{background:#0e0e1c}
 
     <!-- EXISTING USER LOGIN -->
     <div id="userLoginScreen" class="screen active">
-      <div class="logo"><span class="ldot"></span>VAULT</div>
+      <div class="logo"><svg class="vault-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 20 5.8v5.9c0 5.2-3.4 8.6-8 10.8-4.6-2.2-8-5.6-8-10.8V5.8L12 2.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><rect x="8.2" y="10.2" width="7.6" height="6.1" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 10.2V8.5a2 2 0 0 1 4 0v1.7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>VAULT</span></div>
       <div class="stitle">Welcome<br>back.</div>
       <p class="ssub">Sign in with your existing Vault username and master password.</p>
       <div class="field"><label>Username</label><input type="text" id="lUser" placeholder="your Vault user ID" autocomplete="username" spellcheck="false" onkeydown="if(event.key==='Enter')login()"/></div>
