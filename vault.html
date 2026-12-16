@@ -582,9 +582,10 @@ select.sel option{background:#0e0e1c}
       <p class="ssub">Sign in with your existing Vault username and master password.</p>
       <div class="field"><label>Username</label><input type="text" id="lUser" placeholder="your Vault user ID" autocomplete="username" spellcheck="false" onkeydown="if(event.key==='Enter')login()"/></div>
       <div class="field"><label>Master Password</label><div class="iw"><input type="password" id="lPass" placeholder="your Vault master password" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()"/><button class="eye" onclick="vis('lPass')" tabindex="-1">👁</button></div></div>
-      <button class="btn btn-p" id="loginBtn" onclick="login()">Unlock Vault</button>
+      <button class="btn btn-p" id="bioUnlockBtn" onclick="unlockWithFingerprint()" style="display:none">🔐 Unlock with fingerprint</button>
+      <p id="bioHint" class="ssub" style="display:none;margin:10px 0">Use your device fingerprint or screen lock. Master password remains available below.</p>
+      <button class="btn btn-p" id="loginBtn" onclick="login()">Unlock with master password</button>
       <button class="btn btn-g" onclick="go('regScreen')">Create a new Vault account</button>
-      <button class="btn btn-g" id="skipWelcomeBtn" onclick="skipWelcome()">Skip for now</button>
     </div>
 
 
@@ -599,7 +600,7 @@ select.sel option{background:#0e0e1c}
     <div class="tb-logo"><span class="ldot"></span>VAULT</div>
     <div class="tb-r">
       <div class="pill"><span class="sdot" id="sdot"></span><span id="slbl">synced</span></div>
-      <button class="btn tiny" id="connectVaultBtn" onclick="showVaultLogin()" style="display:none">Connect Vault</button>
+      <button class="btn tiny" id="connectVaultBtn" style="display:none">Connect Vault</button>
       <div class="ltimer" id="ltimer">🔒 1:12</div>
       <button class="ib" id="themeBtn" onclick="toggleTheme()" title="Toggle dark / light mode">🌙</button>
       <button class="ib" id="callsBtn" onclick="openCalls()" title="Pickup calls and phone controls" style="display:none">☎</button>
@@ -610,6 +611,7 @@ select.sel option{background:#0e0e1c}
           <button class="danger" onclick="closeUMenu();openDelAcct()">🗑 Delete Account</button>
         </div>
       </div>
+      <button class="btn tiny" id="enableBioBtn" onclick="enableFingerprint()" style="display:none">Enable fingerprint</button>
       <button class="ib" onclick="logout()" title="Lock vault">🔒</button>
     </div>
   </div>
@@ -917,8 +919,39 @@ function openSessionDb(){return new Promise((resolve,reject)=>{const q=indexedDB
 async function saveRememberedSession(username,key){const dbi=await openSessionDb();await new Promise((resolve,reject)=>{const tx=dbi.transaction(VAULT_KEY_STORE,'readwrite');tx.objectStore(VAULT_KEY_STORE).put({username,key},'active');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});dbi.close();}
 async function readRememberedSession(){const dbi=await openSessionDb();const value=await new Promise((resolve,reject)=>{const tx=dbi.transaction(VAULT_KEY_STORE,'readonly');const q=tx.objectStore(VAULT_KEY_STORE).get('active');q.onsuccess=()=>resolve(q.result||null);q.onerror=()=>reject(q.error);});dbi.close();return value;}
 async function clearRememberedSession(){try{const dbi=await openSessionDb();await new Promise((resolve,reject)=>{const tx=dbi.transaction(VAULT_KEY_STORE,'readwrite');tx.objectStore(VAULT_KEY_STORE).delete('active');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});dbi.close();}catch(e){console.warn('Could not clear remembered Vault key',e);}}
-window.skipWelcome=()=>{try{localStorage.setItem(VAULT_ONBOARDING_KEY,'1');}catch{}$('authWrap').style.display='none';$('authThemeBtn').style.display='none';$('vault').classList.add('on');$('connectVaultBtn').style.display='';$('userAccountWrap').style.display='none';$('callsBtn').style.display='none';toast('Continuing without connecting a Vault account');};
-window.showVaultLogin=()=>{$('authWrap').style.display='';$('authThemeBtn').style.display='';$('vault').classList.remove('on');$('connectVaultBtn').style.display='none';$('userAccountWrap').style.display='';go('userLoginScreen');};
+const VAULT_BIO_KEY='nir8_vault_biometric_credential_v1';
+function bioAvailable(){return !!(window.isSecureContext&&window.PublicKeyCredential&&navigator.credentials);}
+function bioRecord(){try{return JSON.parse(localStorage.getItem(VAULT_BIO_KEY)||'null');}catch{return null;}}
+function b64urlBytes(v){const b=atob(v.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-v.length%4)%4));return Uint8Array.from(b,c=>c.charCodeAt(0));}
+function bytesB64url(v){return btoa(String.fromCharCode(...new Uint8Array(v))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
+function refreshBioControls(){const r=bioRecord(),u=$('lUser')?.value.trim().toLowerCase();const ok=!!(bioAvailable()&&r?.id&&r?.username&&(!u||r.username===u));if($('bioUnlockBtn'))$('bioUnlockBtn').style.display=ok?'':'none';if($('bioHint'))$('bioHint').style.display=ok?'':'none';if($('enableBioBtn'))$('enableBioBtn').style.display=U&&bioAvailable()&&!(r?.id&&r.username===U)?'':'none';}
+async function enableFingerprint(){
+ if(!U||!KEY)return toast('Unlock with your master password first.');
+ if(!bioAvailable())return toast('Fingerprint unlock requires HTTPS and a supported Android browser.');
+ const b=$('enableBioBtn');if(b){b.disabled=true;b.textContent='Setting up…';}
+ try{const challenge=crypto.getRandomValues(new Uint8Array(32));const uid=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('nir8-vault:'+U));
+  const c=await navigator.credentials.create({publicKey:{challenge,rp:{name:'NIR8 Vault'},user:{id:new Uint8Array(uid),name:U,displayName:U},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',residentKey:'preferred',userVerification:'required'},timeout:60000,attestation:'none'}});
+  if(!c)throw Error('Fingerprint setup cancelled.');localStorage.setItem(VAULT_BIO_KEY,JSON.stringify({id:bytesB64url(c.rawId),username:U,createdAt:Date.now()}));await saveRememberedSession(U,KEY);toast('Fingerprint unlock enabled on this device.');
+ }catch(e){toast(e?.name==='NotAllowedError'?'Fingerprint setup cancelled or timed out.':'Could not enable fingerprint: '+(e.message||e));}
+ finally{if(b){b.disabled=false;b.textContent='Enable fingerprint';}refreshBioControls();}
+}
+async function unlockWithFingerprint(){
+ const r=bioRecord();if(!r?.id||!r?.username)return toast('Sign in with your master password first.');
+ if(!bioAvailable())return toast('Fingerprint unlock is unavailable in this browser.');
+ const b=$('bioUnlockBtn');if(b){b.disabled=true;b.textContent='Verifying…';}
+ try{const c=await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{type:'public-key',id:b64urlBytes(r.id)}],userVerification:'required',timeout:60000}});if(!c)throw Error('Fingerprint verification cancelled.');
+  const remembered=await readRememberedSession();if(!remembered?.key||remembered.username!==r.username)throw Error('No saved session. Use your master password.');
+  const data=await fsGet(r.username);if(!data||await dec(data.verifyToken,remembered.key)!=='VAULT_OK')throw Error('Saved session invalid. Use your master password.');
+  await activateVaultSession(r.username,remembered.key,data);
+ }catch(e){toast(e?.name==='NotAllowedError'?'Fingerprint not verified. Use your master password instead.':(e.message||'Fingerprint unlock failed.'));}
+ finally{if(b){b.disabled=false;b.textContent='🔐 Unlock with fingerprint';}}
+}
+async function activateVaultSession(username,key,data){
+ U=username;KEY=key;cached=data.entries||[];CL.pass='';CL.keys.clear();$('utag').textContent=U;$('callsBtn').style.display=(U===VAULT_ID?'':'none');$('userAccountWrap').style.display='';
+ $('authWrap').style.display='none';$('authThemeBtn').style.display='none';$('vault').classList.add('on');refreshBioControls();startLock();
+ if(unsub)unsub();unsub=onSnapshot(doc(db,'vaults',U),snap=>{if(snap.exists()){cached=snap.data().entries||[];render();}sync('synced');},err=>{console.error(err);sync('error');});
+ render();addMissingSeedUrls();
+}
 
 // ── ACCOUNT MENU (Change Password / Delete Account) ──────
 window.toggleUMenu=()=>{ $('umenu').classList.toggle('on'); };
@@ -1151,10 +1184,7 @@ window.login=async()=>{
   catch{await signOut(auth);return toast('Wrong username or password');}
   if(!data.authBound){try{await fsSet(u,{...data,authBound:true,updatedAt:Date.now()});}catch(be){console.error('could not mark vault',be);}}
   U=u;KEY=key;CL.pass=(u===VAULT_ID?p:'');CL.keys.clear();$('lPass').value='';$('utag').textContent=u;$('callsBtn').style.display=(u===VAULT_ID?'':'none');$('userAccountWrap').style.display='';
-  try{await saveRememberedSession(u,key);localStorage.setItem(VAULT_ONBOARDING_KEY,'1');}catch(se){console.warn('Secure session remember unavailable',se);}
-  $('authWrap').style.display='none';$('authThemeBtn').style.display='none';$('vault').classList.add('on');startLock();
-  if(unsub)unsub();unsub=onSnapshot(doc(db,'vaults',u),snap=>{if(snap.exists()){cached=snap.data().entries||[];render();}sync('synced');},err=>{console.error(err);sync('error');});
-  addMissingSeedUrls();
+  await clearRememberedSession();await activateVaultSession(u,key,data);$('lPass').value='';
  }catch(e){toast(friendlyErr(e));}
  finally{busy('loginBtn',false,'Unlock Vault');}
 };
@@ -1173,7 +1203,7 @@ window.logout=()=>{
   $('authWrap').style.display='';
   $('authThemeBtn').style.display='';
   $('connectVaultBtn').style.display='none';
-  go('userLoginScreen'); toast('Session locked 🔒');
+  go('userLoginScreen');refreshBioControls(); toast('Session locked 🔒');
 };
 
 // ── RENDER ENTRIES ───────────────────────────────────────
@@ -1987,28 +2017,12 @@ window.closeCalls=()=>{
 
 // ── BOOT ─────────────────────────────────────────────────
 async function bootVault(){
-  await new Promise(resolve=>{let stop=onAuthStateChanged(auth,()=>{stop();resolve();});});
-  let remembered=null;
-  try{remembered=await readRememberedSession();}catch(e){console.warn('Remembered session unavailable',e);}
-  if(remembered?.username&&remembered?.key&&auth.currentUser){
-    try{
-      const data=await fsGet(remembered.username);
-      if(data&&await dec(data.verifyToken,remembered.key)==='VAULT_OK'){
-        U=remembered.username;KEY=remembered.key;cached=data.entries||[];CL.pass='';CL.keys.clear();
-        $('utag').textContent=U;$('callsBtn').style.display=(U===VAULT_ID?'':'none');
-        $('userAccountWrap').style.display='';$('authWrap').style.display='none';$('authThemeBtn').style.display='none';$('vault').classList.add('on');
-        startLock();
-        if(unsub)unsub();unsub=onSnapshot(doc(db,'vaults',U),snap=>{if(snap.exists()){cached=snap.data().entries||[];render();}sync('synced');},err=>{console.error(err);sync('error');});
-        render();addMissingSeedUrls();return;
-      }
-    }catch(e){console.warn('Could not restore remembered Vault session',e);}
-  }
-  if(localStorage.getItem(VAULT_ONBOARDING_KEY)==='1'){
-    $('authWrap').style.display='none';$('authThemeBtn').style.display='none';$('vault').classList.add('on');
-    $('connectVaultBtn').style.display='';$('userAccountWrap').style.display='none';$('callsBtn').style.display='none';
-    sync('guest');return;
-  }
-  go('userLoginScreen');
+ await new Promise(resolve=>{let stop=onAuthStateChanged(auth,()=>{stop();resolve();});});
+ let remembered=null;try{remembered=await readRememberedSession();}catch(e){console.warn('Remembered session unavailable',e);}
+ if(remembered?.username)$('lUser').value=remembered.username;
+ // WebAuthn prompts require a user gesture, so offer a fingerprint button on this screen.
+ $('authWrap').style.display='';$('authThemeBtn').style.display='';$('vault').classList.remove('on');
+ $('connectVaultBtn').style.display='none';go('userLoginScreen');refreshBioControls();sync('locked');
 }
 bootVault();
 </script>
