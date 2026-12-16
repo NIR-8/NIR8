@@ -29,12 +29,12 @@
   <script>try{localStorage.removeItem("nir8.bg.theme");}catch(e){}</script>
   <style>
     :root {
-      --bg-void: #040812;
-      --bg-panel: rgba(8, 15, 29, 0.82);
-      --bg-card: rgba(12, 22, 42, 0.88);
-      --bg-elevated: rgba(20, 34, 62, 0.72);
-      --border-glow: rgba(56, 189, 248, 0.28);
-      --border-subtle: rgba(148, 163, 184, 0.16);
+      --bg-void: #08091d;
+      --bg-panel: rgba(16, 17, 48, 0.78);
+      --bg-card: rgba(20, 22, 58, 0.84);
+      --bg-elevated: rgba(37, 30, 79, 0.72);
+      --border-glow: rgba(139, 92, 246, 0.38);
+      --border-subtle: rgba(196, 181, 253, 0.20);
       --text-primary: #f8fafc;
       --text-secondary: #cbd5e1;
       --text-muted: #94a3b8;
@@ -72,7 +72,11 @@
       height: 100%;
       z-index: 1;
       background:
-        radial-gradient(circle at 50% 42%, rgba(16, 46, 82, 0.42) 0%, rgba(4, 8, 18, 0.98) 74%);
+        radial-gradient(ellipse at 14% 18%, rgba(236, 72, 153, 0.22) 0%, transparent 38%),
+        radial-gradient(ellipse at 84% 16%, rgba(139, 92, 246, 0.27) 0%, transparent 42%),
+        radial-gradient(ellipse at 72% 82%, rgba(20, 184, 166, 0.20) 0%, transparent 42%),
+        radial-gradient(ellipse at 20% 82%, rgba(59, 130, 246, 0.20) 0%, transparent 40%),
+        radial-gradient(circle at 50% 42%, rgba(35, 44, 100, 0.52) 0%, rgba(8, 9, 29, 0.96) 76%);
     }
 
     #css2d-container {
@@ -99,8 +103,8 @@
       pointer-events: none;
       z-index: 2;
       background-image:
-        linear-gradient(to right, rgba(56, 189, 248, 0.025) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(56, 189, 248, 0.025) 1px, transparent 1px);
+        linear-gradient(to right, rgba(167, 139, 250, 0.035) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(45, 212, 191, 0.035) 1px, transparent 1px);
       background-size: 48px 48px;
     }
 
