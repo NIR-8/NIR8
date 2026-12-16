@@ -29,12 +29,12 @@
   <script>try{localStorage.removeItem("nir8.bg.theme");}catch(e){}</script>
   <style>
     :root {
-      --bg-void: #08091d;
-      --bg-panel: rgba(16, 17, 48, 0.78);
-      --bg-card: rgba(20, 22, 58, 0.84);
-      --bg-elevated: rgba(37, 30, 79, 0.72);
-      --border-glow: rgba(139, 92, 246, 0.38);
-      --border-subtle: rgba(196, 181, 253, 0.20);
+      --bg-void: #040812;
+      --bg-panel: rgba(8, 15, 29, 0.82);
+      --bg-card: rgba(12, 22, 42, 0.88);
+      --bg-elevated: rgba(20, 34, 62, 0.72);
+      --border-glow: rgba(56, 189, 248, 0.28);
+      --border-subtle: rgba(148, 163, 184, 0.16);
       --text-primary: #f8fafc;
       --text-secondary: #cbd5e1;
       --text-muted: #94a3b8;
@@ -72,11 +72,7 @@
       height: 100%;
       z-index: 1;
       background:
-        radial-gradient(ellipse at 14% 18%, rgba(236, 72, 153, 0.22) 0%, transparent 38%),
-        radial-gradient(ellipse at 84% 16%, rgba(139, 92, 246, 0.27) 0%, transparent 42%),
-        radial-gradient(ellipse at 72% 82%, rgba(20, 184, 166, 0.20) 0%, transparent 42%),
-        radial-gradient(ellipse at 20% 82%, rgba(59, 130, 246, 0.20) 0%, transparent 40%),
-        radial-gradient(circle at 50% 42%, rgba(35, 44, 100, 0.52) 0%, rgba(8, 9, 29, 0.96) 76%);
+        radial-gradient(circle at 50% 42%, rgba(16, 46, 82, 0.42) 0%, rgba(4, 8, 18, 0.98) 74%);
     }
 
     #css2d-container {
@@ -103,8 +99,8 @@
       pointer-events: none;
       z-index: 2;
       background-image:
-        linear-gradient(to right, rgba(167, 139, 250, 0.035) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(45, 212, 191, 0.035) 1px, transparent 1px);
+        linear-gradient(to right, rgba(56, 189, 248, 0.025) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(56, 189, 248, 0.025) 1px, transparent 1px);
       background-size: 48px 48px;
     }
 
@@ -1775,15 +1771,18 @@
         // Natural, non-emissive tissue materials for the embedded anatomical meshes.
         // The holographic body remains a navigation silhouette; organs use subdued
         // clinical colors and rough surfaces so their actual geometry stays legible.
+        // Saturated, organ-specific colours improve 3D model readability without
+        // changing the approved dark navy page background or its surrounding UI.
         const tissue = (color, roughness = 0.82) => new THREE.MeshStandardMaterial({
-          color, roughness, metalness: 0.0, side: THREE.DoubleSide
+          color, emissive: color, emissiveIntensity: 0.08,
+          roughness, metalness: 0.0, side: THREE.DoubleSide
         });
         const mats = {
-          brain: tissue(0xb98783, 0.88),
-          heart: tissue(0x8f4549, 0.72),
-          liver: tissue(0x70463b, 0.86),
-          cord: tissue(0xd2b58f, 0.9),
-          marrow: tissue(0xad685a, 0.84)
+          brain: tissue(0xe879a8, 0.88),
+          heart: tissue(0xf04452, 0.72),
+          liver: tissue(0xd97706, 0.86),
+          cord: tissue(0xf0c674, 0.9),
+          marrow: tissue(0xe87937, 0.84)
         };
         Object.values(old).forEach((o) => { o.visible = false; });
         anatomy.leftHemi = mk('brain', mats.brain);
@@ -1792,16 +1791,18 @@
         anatomy.spinalCord = mk('spine', mats.cord);
         const pelvisMesh = mk('pelvis', mats.marrow);
         mk('vessels', new THREE.MeshStandardMaterial({
-          color: 0x8f3e45, roughness: 0.78, metalness: 0.0,
-          transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide
+          color: 0xf04d68, emissive: 0xf04d68, emissiveIntensity: 0.08,
+          roughness: 0.78, metalness: 0.0,
+          transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide
         }));
         const lay = {};
         const L = (k, col, op) => mk(k, new THREE.MeshStandardMaterial({
-          color: col, roughness: 0.88, metalness: 0.0,
+          color: col, emissive: col, emissiveIntensity: 0.07,
+          roughness: 0.88, metalness: 0.0,
           transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide
         }), REAL2);
-        lay.bones = L('bones', 0xd8cdbb, 0.34); lay.lungs = L('lungs', 0xa77d78, 0.25);
-        lay.kidneys = L('kidneys', 0x8f514b, 0.42); lay.gut = L('gut', 0xc18d7a, 0.22);
+        lay.bones = L('bones', 0xe8dfc8, 0.42); lay.lungs = L('lungs', 0x5bbcff, 0.32);
+        lay.kidneys = L('kidneys', 0xb18cff, 0.5); lay.gut = L('gut', 0x32d6b0, 0.3);
         lay.vessels = grp.children[grp.children.length - 5];
         ['kidneys', 'gut', 'vessels'].forEach((k) => { lay[k].visible = false; });
         masterGroup.add(grp);
