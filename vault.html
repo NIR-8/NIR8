@@ -580,7 +580,7 @@ select.sel option{background:#0e0e1c}
       <div class="logo"><span class="ldot"></span>VAULT</div>
       <div class="stitle">Welcome<br>back.</div>
       <p class="ssub">Sign in with your existing Vault username and master password.</p>
-      <div class="field"><label>Username</label><input type="text" id="lUser" placeholder="your Vault user ID" autocomplete="username" spellcheck="false" onkeydown="if(event.key==='Enter')login()"/></div>
+      <div class="field"><label>Username</label><input type="text" id="lUser" placeholder="your Vault user ID" autocomplete="username" spellcheck="false" oninput="refreshBioControls()" onkeydown="if(event.key==='Enter')login()"/></div>
       <div class="field"><label>Master Password</label><div class="iw"><input type="password" id="lPass" placeholder="your Vault master password" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()"/><button class="eye" onclick="vis('lPass')" tabindex="-1">👁</button></div></div>
       <button class="btn btn-p" id="bioUnlockBtn" onclick="unlockWithFingerprint()" style="display:none">🔐 Unlock with fingerprint</button>
       <p id="bioHint" class="ssub" style="display:none;margin:10px 0">Use your device fingerprint or screen lock. Master password remains available below.</p>
