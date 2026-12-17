@@ -52,7 +52,6 @@
     <script type="importmap">
     { "imports": { "three": "/assets/js/three/three.module.min.js", "three/addons/": "/assets/js/three/addons/" } }
     </script>
-  
     <script defer src="/assets/js/decimal.min.js"></script>
 
     <style>
@@ -840,7 +839,6 @@
         .fab.theme-fab { font-size: 18px; }
         @media print { #bgGradient, #bgStage { display: none !important; } html, html[data-bg] { background: #fff !important; } }
     </style>
-  <link rel="stylesheet" href="/assets/css/vibrant-clinical.css?v=20261215">
 </head>
 <body>
     <div id="bgGradient" aria-hidden="true"></div>
@@ -1068,7 +1066,7 @@
 
     <div class="fab-container" id="fabContainer" role="navigation" aria-label="Other tools">
         <button type="button" class="fab theme-fab" id="themeFab" aria-label="Switch light or dark mode" title="Light / dark mode">☀️</button>
-        <a class="fab" href="/vault.html" aria-label="Vault" title="Vault">🔐</a>
+        <a class="fab" href="vault" target="_blank" rel="noopener noreferrer" aria-label="Vault" title="Vault">🔐</a>
         <a class="fab" href="anatomy" target="_blank" rel="noopener noreferrer" aria-label="3D Anatomy Explorer" title="3D Anatomy Explorer">🫀</a>
     </div>
 
@@ -1664,7 +1662,7 @@
             }
             return 'body>' + p.join('>');
         }
-        const BUILD = '2026-12-15-vibrant';
+        const BUILD = '2026-12-02i';
         // Page-source edits made in admin are only applied when they carry a valid ECDSA signature from the admin's
         // signing key. Paste the public key from admin -> Account -> Signing key here (between the quotes), then bump BUILD and redeploy.
         // Empty = remote source edits are disabled. A stolen admin login alone cannot change this file or forge a signature.
@@ -1763,27 +1761,13 @@
         }
 
         async function fetchRemoteConfigText() {
-            // Firestore can be slow on mobile networks. A short single timeout caused
-            // first-visit users to fall back to the two factory products unnecessarily.
-            for (let attempt = 0; attempt < 3; attempt++) {
-                const ctl = new AbortController();
-                const t = setTimeout(() => ctl.abort(), 15000);
-                try {
-                    const r = await fetch(CFG_URL, { signal: ctl.signal, cache: 'no-store' });
-                    if (r.ok) {
-                        const d = await r.json();
-                        const value = d.fields && d.fields.json && d.fields.json.stringValue;
-                        if (typeof value === 'string' && value.trim()) return value;
-                    }
-                    // Retry transient server failures; a permission/not-found response
-                    // will not improve by repeating the same request.
-                    if (r.status < 500) return null;
-                } catch {
-                    // Retry network errors and timeouts before using the local fallback.
-                } finally { clearTimeout(t); }
-                if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 1000 * (attempt + 1)));
-            }
-            return null;
+            const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 5000);
+            try {
+                const r = await fetch(CFG_URL, { signal: ctl.signal, cache: 'no-store' });
+                if (!r.ok) return null;
+                const d = await r.json();
+                return (d.fields && d.fields.json && d.fields.json.stringValue) || null;
+            } catch { return null; } finally { clearTimeout(t); }
         }
 
         // Build the (A+C)-B table for n lots (ids lotN-a / -b / -c / -result are what the rest of the code uses)
