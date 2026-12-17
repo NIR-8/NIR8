@@ -1,25 +1,24 @@
 # Anatomical model assets and licences
 
-These GLB files are redistributed from the Marrow 3D model downloads:
-https://marrow.akhan.me/downloads/
-https://marrow.akhan.me/credits/
+The whole-body GLB files in this directory are redistributed from the Marrow 3D model downloads:
 
-The models are derived from:
-- **Z-Anatomy – The libre 3D atlas of anatomy** — CC BY-SA 4.0.
-  Authors/contributors include Gauthier Kervyn and the Z-Anatomy project.
+- Downloads: https://marrow.akhan.me/downloads/
+- Credits: https://marrow.akhan.me/credits/
+
+**Original model sources**
+
+- **Z-Anatomy – The libre 3D atlas of anatomy** — CC BY-SA 4.0. The Z-Anatomy project and contributors include Gauthier Kervyn.
   https://github.com/Z-Anatomy/Models-of-human-anatomy
-- **BodyParts3D** — © The Database Center for Life Science (DBCLS),
-  CC BY-SA 2.1 Japan.
+- **BodyParts3D** — © The Database Center for Life Science (DBCLS), CC BY-SA 2.1 Japan.
 
-The redistributed Marrow GLB derivatives are offered under
-**Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)**.
-These model assets and any adaptations of them must retain compatible
-attribution and ShareAlike licensing. The GLB files are imported without
-geometry edits in this step.
+Marrow's redistributed GLB derivatives are offered under **Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)**. The files are imported without geometry edits. The viewer applies runtime tissue colours and normalizes scale/position to fit its existing full-body display; those adaptations remain under CC BY-SA 4.0.
 
-Files:
-- skeletal.glb — whole-body skeletal system
-- nervous.glb — whole-body nervous system
-- muscular.glb — whole-body muscular system
+**Files**
 
-Educational visualization only; not for diagnosis or treatment.
+- `skeletal.glb` — whole-body skeletal system.
+- `nervous.glb` — whole-body nervous system, including brain structures, spinal cord and peripheral nerves.
+- `muscular.glb` — whole-body muscular system.
+
+Exact byte sizes and SHA-256 checksums are recorded in [MODEL_MANIFEST.json](./MODEL_MANIFEST.json).
+
+These assets and adaptations must retain the attribution above and be shared under CC BY-SA 4.0. Educational visualization only; not for diagnosis or treatment.
