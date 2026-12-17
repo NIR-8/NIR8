@@ -1,0 +1,75 @@
+name: Validate complete anatomy assets
+
+on:
+  push:
+    branches:
+      - feat/anatomy-complete-systems
+    paths:
+      - anatomy.html
+      - assets/models/anatomy/**
+      - assets/js/three/addons/**
+      - assets/js/three/THIRD_PARTY_NOTICES.md
+      - .github/workflows/validate-anatomy-assets.yml
+  pull_request:
+    branches:
+      - main
+    paths:
+      - anatomy.html
+      - assets/models/anatomy/**
+      - assets/js/three/addons/**
+      - assets/js/three/THIRD_PARTY_NOTICES.md
+      - .github/workflows/validate-anatomy-assets.yml
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Validate pinned model assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          manifest = json.loads(Path("assets/models/anatomy/MODEL_MANIFEST.json").read_text())
+          for name, expected in manifest["assets"].items():
+              path = Path("assets/models/anatomy") / name
+              data = path.read_bytes()
+              assert data[:4] == b"glTF", f"{name}: invalid GLB signature"
+              assert len(data) == expected["bytes"], f"{name}: size mismatch"
+              digest = hashlib.sha256(data).hexdigest()
+              assert digest == expected["sha256"], f"{name}: SHA-256 mismatch"
+              print(f"OK {name}: {len(data)} bytes, sha256={digest}")
+          PY
+
+      - name: Validate JavaScript module syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          html = Path("anatomy.html").read_text()
+          match = re.search(r'<script type="module">(.*?)</script>', html, re.S)
+          assert match, "Anatomy module script not found"
+          Path("/tmp/anatomy-module.mjs").write_text(match.group(1))
+          for required in (
+              "assets/models/anatomy/skeletal.glb",
+              "assets/models/anatomy/nervous.glb",
+              "assets/models/anatomy/muscular.glb",
+              "btn-anatomy-skeleton",
+              "btn-anatomy-nervous",
+              "btn-anatomy-muscular",
+          ):
+              assert required in html, f"Missing anatomy integration: {required}"
+          PY
+          node --check /tmp/anatomy-module.mjs
+          node --check --input-type=module < assets/js/three/addons/loaders/GLTFLoader.js
+          node --check --input-type=module < assets/js/three/addons/utils/BufferGeometryUtils.js
+          node --check --input-type=module < assets/js/three/addons/libs/meshopt_decoder.module.js
