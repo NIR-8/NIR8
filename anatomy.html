@@ -1756,7 +1756,10 @@
     // ===== Real anatomy (NIH 3D Visible Human meshes, simplified & embedded) =====
     // Isolate mode: show only the selected drug's organ (toggle with F or the toolbar button)
     const ISO = { on: false };
-    const LAYSTATE = { bones: true, lungs: true, kidneys: false, gut: false, vessels: false };
+    // The imported whole-body skeleton replaces the legacy translucent bone layer.
+    // Keep this false as the persistent layer state so applyIsolation() cannot
+    // turn the old skeleton back on after the GLB model has loaded.
+    const LAYSTATE = { bones: false, lungs: true, kidneys: false, gut: false, vessels: false };
     const LAYBTN = {};
     let PARTS = null, LAYERS = null, BODY = null;
     function buildRealAnatomy() {
@@ -1926,7 +1929,16 @@
           // Replace overlapping partial meshes only after the complete model
           // has loaded successfully, preserving the current fallback on errors.
           if (system.id === 'skeleton') {
-            if (typeof LAYERS !== 'undefined' && LAYERS.bones) LAYERS.bones.visible = false;
+            // The complete GLB is the sole visible skeletal system. Disable the
+            // legacy translucent bone layer persistently (applyIsolation reads
+            // LAYSTATE and can otherwise re-enable it after initial loading).
+            LAYSTATE.bones = false;
+            if (LAYERS && LAYERS.bones) LAYERS.bones.visible = false;
+            if (LAYBTN.bones) LAYBTN.bones.classList.remove('active');
+
+            // Hide the old embedded pelvis even when the imported GLB uses mesh
+            // names that do not match our pelvis interaction-name filter.
+            (PARTS.pelvis || []).forEach((node) => { node.visible = false; });
             const pelvicParts = [];
             root.traverse((node) => {
               if (node.isMesh && /hip-bone|sacrum|coccyx/i.test(node.name || '')) pelvicParts.push(node);
