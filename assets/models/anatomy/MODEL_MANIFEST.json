@@ -3,16 +3,16 @@
   "license": "CC BY-SA 4.0",
   "assets": {
     "skeletal.glb": {
-      "bytes": 1601015,
-      "sha256": "a106adde661109abdacc50cd3a112625ddfe678f13f9fa08a4e5a8fe441dc958"
+      "bytes": 1574768,
+      "sha256": "b602e2c58dbbb504d39aeccde3a7ac72c1b49e340fc68b67f5065ba42340a6c7"
     },
     "nervous.glb": {
-      "bytes": 1444797,
-      "sha256": "6d214206ac137bb3f4368ddf9d824f3118bdb2e6283d24649b7a5dc35609e38f"
+      "bytes": 1421112,
+      "sha256": "b84fc321b7c4c82f53547cd8a6e35588d554d83de468e742fbefd9538cc467fa"
     },
     "muscular.glb": {
-      "bytes": 2570028,
-      "sha256": "111dfd90a182802d3a4da81be3f4e7bfd05f58a5b73ac10b53f3a5b6b9ad7a3d"
+      "bytes": 2527896,
+      "sha256": "1da11560a8d6e77a2452075a3ac6fc86f8ffc23cf33f8599ffeb06698cc7971b"
     }
   }
 }
