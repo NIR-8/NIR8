@@ -1834,23 +1834,25 @@
     // =========================================================================
     // 4A. COMPLETE, LICENSED WHOLE-BODY ANATOMICAL SYSTEMS
     // =========================================================================
-    // These meshopt-compressed GLBs are stored locally in this repository.
-    // All three systems are loaded on page open; muscles start hidden so the
-    // skeleton, nerves and internal organs remain legible in the default view.
+    // Whole-body meshes are stored locally in this repository and decoded with
+    // the matching Three.js r160 Meshopt decoder. Skeleton and nerves load on
+    // page open; muscles are ready to load on demand to protect mobile startup.
     const completeAnatomySystems = Object.create(null);
     const anatomySystemConfig = [
-      { id: 'skeleton', label: 'Skeleton', url: '/assets/models/anatomy/skeletal.glb', color: 0xe7ddc9, emissive: 0x30281e, visible: true },
-      { id: 'nervous', label: 'Nerves', url: '/assets/models/anatomy/nervous.glb', color: 0xe9c46a, emissive: 0x493514, visible: true },
-      { id: 'muscular', label: 'Muscles', url: '/assets/models/anatomy/muscular.glb', color: 0xb65c5c, emissive: 0x351515, visible: false }
+      { id: 'skeleton', label: 'Skeleton', url: '/assets/models/anatomy/skeletal.glb', color: 0xe7ddc9, emissive: 0x30281e, visible: true, loading: null },
+      { id: 'nervous', label: 'Nerves', url: '/assets/models/anatomy/nervous.glb', color: 0xe9c46a, emissive: 0x493514, visible: true, loading: null },
+      { id: 'muscular', label: 'Muscles', url: '/assets/models/anatomy/muscular.glb', color: 0xb65c5c, emissive: 0x351515, visible: false, loading: null }
     ];
 
     function colorizeAnatomySystem(root, system) {
+      const brainPartPattern = /brain|enceph|cerebr|cerebell|medulla|amygdala|basal-ganglia|frontal-lobe|hippocampus|hypothalamus|insula|limbic-lobe|midbrain|occipital-lobe|pons|temporal-lobe|thalamus/i;
       root.traverse((node) => {
         if (!node.isMesh) return;
-        const sourceMaterials = Array.isArray(node.material) ? node.material : [node.material];
-        const brainNode = system.id === 'nervous' && /brain|enceph|cerebr|cerebell|medulla/i.test(node.name || '');
+        const keepArray = Array.isArray(node.material);
+        const sourceMaterials = keepArray ? node.material : [node.material];
+        const brainNode = system.id === 'nervous' && brainPartPattern.test(node.name || '');
         const baseColor = brainNode ? 0xc98282 : system.color;
-        node.material = sourceMaterials.map((source) => {
+        const materials = sourceMaterials.map((source) => {
           const material = source.clone();
           if (material.color) material.color.setHex(baseColor);
           if (material.emissive) material.emissive.setHex(brainNode ? 0x4d2424 : system.emissive);
@@ -1860,20 +1862,30 @@
           material.needsUpdate = true;
           return material;
         });
-        if (!Array.isArray(node.material)) node.material = node.material[0];
+        node.material = keepArray ? materials : materials[0];
         node.castShadow = true;
         node.receiveShadow = true;
       });
     }
 
     function fitAnatomySystemToBody(root) {
+      // The source bundle includes two reference meshes, not anatomical parts.
+      // Remove them before calculating bounds so they cannot distort alignment.
+      const referenceNodes = [];
+      root.traverse((node) => {
+        if (node.name === 'atlas' || node.name === 'axis') referenceNodes.push(node);
+      });
+      referenceNodes.forEach((node) => {
+        if (node.parent) node.parent.remove(node);
+      });
+
       root.updateMatrixWorld(true);
       const sourceBounds = new THREE.Box3().setFromObject(root);
       const sourceHeight = sourceBounds.max.y - sourceBounds.min.y;
       if (!Number.isFinite(sourceHeight) || sourceHeight < 0.1) {
         throw new Error('Anatomy model has invalid or empty dimensions');
       }
-      // Match the existing full-body silhouette (Y-up, approximately 2.45 units).
+      // Fit the Y-up human model to the existing full-body silhouette.
       root.scale.multiplyScalar(2.45 / sourceHeight);
       root.updateMatrixWorld(true);
       const fittedBounds = new THREE.Box3().setFromObject(root);
@@ -1884,17 +1896,25 @@
       root.updateMatrixWorld(true);
     }
 
-    async function loadCompleteAnatomySystems() {
-      const loader = new GLTFLoader();
-      loader.setMeshoptDecoder(MeshoptDecoder);
-      const tasks = anatomySystemConfig.map(async (system) => {
-        const button = document.getElementById('btn-anatomy-' + system.id);
-        if (button) {
-          button.disabled = true;
-          button.title = 'Loading complete ' + system.label.toLowerCase() + ' model…';
-        }
+    const anatomyModelLoader = new GLTFLoader();
+    anatomyModelLoader.setMeshoptDecoder(MeshoptDecoder);
+
+    async function ensureAnatomySystemLoaded(system) {
+      if (completeAnatomySystems[system.id]) {
+        completeAnatomySystems[system.id].visible = system.visible;
+        return completeAnatomySystems[system.id];
+      }
+      if (system.loading) return system.loading;
+
+      const button = document.getElementById('btn-anatomy-' + system.id);
+      if (button) {
+        button.disabled = true;
+        button.title = 'Loading complete ' + system.label.toLowerCase() + ' model…';
+      }
+
+      system.loading = (async () => {
         try {
-          const gltf = await loader.loadAsync(system.url);
+          const gltf = await anatomyModelLoader.loadAsync(system.url);
           const root = gltf.scene;
           root.name = 'complete-anatomy-' + system.id;
           fitAnatomySystemToBody(root);
@@ -1903,8 +1923,8 @@
           masterGroup.add(root);
           completeAnatomySystems[system.id] = root;
 
-          // Retire only the overlapping partial anatomy layers once their
-          // complete replacements are ready; keep all other organ simulations.
+          // Replace overlapping partial meshes only after the complete model
+          // has loaded successfully, preserving the current fallback on errors.
           if (system.id === 'skeleton' && typeof LAYERS !== 'undefined' && LAYERS.bones) {
             LAYERS.bones.visible = false;
           }
@@ -1915,37 +1935,56 @@
           }
           if (button) {
             button.disabled = false;
-            button.classList.toggle('active', system.visible);
-            button.setAttribute('aria-pressed', String(system.visible));
+            button.classList.toggle('active', root.visible);
+            button.setAttribute('aria-pressed', String(root.visible));
             button.title = 'Toggle complete ' + system.label.toLowerCase() + ' model';
           }
+          return root;
         } catch (error) {
           console.error('Could not load complete ' + system.label.toLowerCase() + ' model:', error);
+          system.visible = false;
           if (button) {
             button.disabled = false;
             button.classList.remove('active');
             button.setAttribute('aria-pressed', 'false');
             button.title = system.label + ' model failed to load; existing anatomy remains available';
           }
+          throw error;
+        } finally {
+          system.loading = null;
         }
-      });
-      await Promise.all(tasks);
+      })();
+      return system.loading;
     }
 
     anatomySystemConfig.forEach((system) => {
       const button = document.getElementById('btn-anatomy-' + system.id);
       if (!button) return;
-      button.addEventListener('click', () => {
+      button.addEventListener('click', async () => {
         const model = completeAnatomySystems[system.id];
-        if (!model) return;
-        model.visible = !model.visible;
-        button.classList.toggle('active', model.visible);
-        button.setAttribute('aria-pressed', String(model.visible));
+        if (model) {
+          model.visible = !model.visible;
+          system.visible = model.visible;
+          button.classList.toggle('active', model.visible);
+          button.setAttribute('aria-pressed', String(model.visible));
+          return;
+        }
+        if (!system.visible) system.visible = true;
+        try {
+          await ensureAnatomySystemLoaded(system);
+        } catch (_) {
+          // The existing procedural/embedded anatomy remains the fallback.
+        }
       });
     });
 
-    loadCompleteAnatomySystems();
-
+    // Load the complete skeleton and nervous system automatically. The full
+    // muscular model is fetched only when the user enables the Muscles layer.
+    Promise.all(
+      anatomySystemConfig.filter((system) => system.visible).map((system) =>
+        ensureAnatomySystemLoaded(system).catch(() => null)
+      )
+    );
 
     // Ambient volumetric dust motes
     const dustPos = new Float32Array(180 * 3);
