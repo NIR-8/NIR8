@@ -1836,7 +1836,7 @@
     // =========================================================================
     // Whole-body meshes are stored locally in this repository and decoded with
     // the matching Three.js r160 Meshopt decoder. Skeleton and nerves load on
-    // page open; muscles are ready to load on demand to protect mobile startup.
+    // page open; the muscular model preloads in the background and starts hidden.
     const completeAnatomySystems = Object.create(null);
     const anatomySystemConfig = [
       { id: 'skeleton', label: 'Skeleton', url: '/assets/models/anatomy/skeletal.glb', color: 0xe7ddc9, emissive: 0x30281e, visible: true, loading: null },
@@ -2005,13 +2005,17 @@
       });
     });
 
-    // Load the complete skeleton and nervous system automatically. The full
-    // muscular model is fetched only when the user enables the Muscles layer.
+    // Load all three systems on page open. Skeleton and nerves are immediately
+    // visible; muscles preload after them in the background and remain hidden
+    // until the user enables the Muscles layer.
     Promise.all(
       anatomySystemConfig.filter((system) => system.visible).map((system) =>
         ensureAnatomySystemLoaded(system).catch(() => null)
       )
-    );
+    ).then(() => {
+      const muscles = anatomySystemConfig.find((system) => system.id === 'muscular');
+      return muscles ? ensureAnatomySystemLoaded(muscles).catch(() => null) : null;
+    });
 
     // Ambient volumetric dust motes
     const dustPos = new Float32Array(180 * 3);
