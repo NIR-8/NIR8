@@ -70,15 +70,35 @@ service cloud.firestore {
       allow read, delete: if isPhone();
     }
 
-    // App data is isolated below each Vault user's Firebase UID and app namespace.
-    // The trusted token broker must mint app-scoped custom tokens after validating the
-    // Vault identity and Firebase App Check attestation. A normal Vault web token has no
-    // appId claim and therefore cannot read app records.
-    match /users/{uid}/apps/{appId}/{document=**} {
-      allow read, write: if signedIn()
-        && request.auth.uid == uid
-        && request.auth.token.appId == appId
-        && appId in ['pickup', 'medtime', 'roadwave'];
+    // New app-scoped state documents use exact paths rather than a recursive appId
+    // wildcard. Firestore rules are OR-combined, so a broad wildcard here would override
+    // the narrower MedTime collection and payload-size restrictions above.
+    function ownsAppNamespace(uid, appId) {
+      return signedIn() && request.auth.uid == uid && request.auth.token.appId == appId;
+    }
+    function validAppState() {
+      return request.resource.data.keys().hasOnly(['payload'])
+        && request.resource.data.keys().hasAll(['payload'])
+        && request.resource.data.payload is string
+        && request.resource.data.payload.size() <= 700000;
+    }
+
+    match /users/{uid}/apps/pickup/data/state {
+      allow read: if ownsAppNamespace(uid, 'pickup');
+      allow create, update: if ownsAppNamespace(uid, 'pickup') && validAppState();
+      allow delete: if ownsAppNamespace(uid, 'pickup');
+    }
+    match /users/{uid}/apps/roadwave/data/state {
+      allow read: if ownsAppNamespace(uid, 'roadwave');
+      allow create, update: if ownsAppNamespace(uid, 'roadwave') && validAppState();
+      allow delete: if ownsAppNamespace(uid, 'roadwave');
+    }
+    // This exact future MedTime state path is app-claim protected. Existing
+    // medicines/history/settings/photos collections keep their stricter legacy rules.
+    match /users/{uid}/apps/medtime/data/state {
+      allow read: if ownsAppNamespace(uid, 'medtime');
+      allow create, update: if ownsAppNamespace(uid, 'medtime') && validAppState();
+      allow delete: if ownsAppNamespace(uid, 'medtime');
     }
 
     // everything else is closed
