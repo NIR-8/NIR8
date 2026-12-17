@@ -1939,6 +1939,10 @@
             // Hide the old embedded pelvis even when the imported GLB uses mesh
             // names that do not match our pelvis interaction-name filter.
             (PARTS.pelvis || []).forEach((node) => { node.visible = false; });
+            // applyIsolation() runs every animation frame and re-enables every
+            // key in PARTS during Full Body mode. Remove the replaced legacy
+            // pelvis from that registry so it cannot reappear over the GLB.
+            if (PARTS) PARTS.pelvis = [];
             const pelvicParts = [];
             root.traverse((node) => {
               if (node.isMesh && /hip-bone|sacrum|coccyx/i.test(node.name || '')) pelvicParts.push(node);
