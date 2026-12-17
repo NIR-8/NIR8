@@ -13,6 +13,15 @@ The actual APK artifacts from MedTime builds 299 and 300 were inspected. Both ha
 
 The certificate subject contains the word "Debug" because the workflow builds the debug variant, but the APK is signed with the configured persistent private keystore. The identical fingerprints across builds 299 and 300 establish signing continuity for those artifacts. Continue to keep the private keystore out of source control and verify any future signing-key changes before distribution.
 
+## CallPilot — signing continuity verified for inspected builds
+
+The actual APK artifacts from CallPilot builds 129 and 137 were inspected. Both have the same SHA-256 signing-certificate fingerprint:
+
+- Subject: `CN=Pickup, OU=Mobile Apps, O=NIR8, C=IN`
+- SHA-256: `da56c4532215570d61ae3fd825f9e29b544fd01b81d28263b4e44d9614ffef0e`
+
+This establishes signing continuity across those inspected artifacts. Keep the private keystore out of source control and require this certificate fingerprint in the main-branch release workflow so an accidental signing-key change cannot silently publish an incompatible APK.
+
 ## OneVault — inconsistent debug signing
 
 The OneVault Android workflow currently builds `assembleDebug`. Its stable signing path is enabled only when all four GitHub Actions secrets are present:
