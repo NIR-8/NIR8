@@ -25,6 +25,8 @@ APK files use immutable versioned keys in the `NIR8_RELEASE_DISTRIBUTION` Worker
 - Never upload user data, logs, database exports, keystore files, or secrets.
 - Only stable-signed APKs with verified signing continuity should be published.
 - RoadWave and OneVault are mapped but are not yet wired to upload until their signing continuity is verified.
+- OneVault's latest published APK is explicitly debug-signed. The latest main build showed the stable-keystore secrets empty and skipped the stable release job; do not publish it to this feed until a stable key is configured and compatibility with installed copies is confirmed.
+- RoadWave's Gradle config signs with `app/debug.keystore` using the default Android debug credentials, and that keystore is tracked in the public repository. Treat that signing key as compromised; do not publish RoadWave to this feed or make the repository private until a safe migration plan is approved.
 - Public download URLs are intentionally unauthenticated; the upload endpoint is OIDC-protected.
 - Keep source repositories public until every app updater and signed distribution path has been verified.
 
