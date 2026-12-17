@@ -1028,7 +1028,7 @@
         beforeText: 'Untreated: Erratic red-orange hyper-excitable pain spikes race up the spinal cord and peripheral nerves.',
         afterText: 'Active Dose: Overactive nerve firing is dampened into slow, calm, steady teal neural pulses.',
         color: '#a78bfa',
-        hex: 0xa78bfa,
+        hex: 0xa97873,
         pinPos: [0.0, 0.92, -0.15],
         camPos: [-1.45, 1.05, 2.25],
         camTarget: [0.0, 0.95, -0.05],
@@ -1483,8 +1483,8 @@
         geo.computeVertexNormals();
 
         const mat = new THREE.MeshStandardMaterial({
-          color: 0x8b5cf6,
-          emissive: 0x5b21b6,
+          color: 0xb88983,
+          emissive: 0x80534f,
           emissiveIntensity: 0.22,
           roughness: 0.35,
           metalness: 0.1,
@@ -1504,8 +1504,8 @@
       // Cerebellum
       const cerebGeo = new THREE.SphereGeometry(0.085, 20, 20);
       const cerebMat = new THREE.MeshStandardMaterial({
-        color: 0xa78bfa,
-        emissive: 0x6d28d9,
+        color: 0xa97873,
+        emissive: 0x80534f,
         emissiveIntensity: 0.2,
         transparent: true,
         opacity: 0.65
@@ -1524,7 +1524,7 @@
 
       // Internal Neural Synaptic Spline Pathways
       const brainSplineMat = new THREE.MeshBasicMaterial({
-        color: 0xc4b5fd,
+        color: 0xe2c5ad,
         transparent: true,
         opacity: 0.65
       });
@@ -1778,7 +1778,7 @@
           roughness, metalness: 0.0, side: THREE.DoubleSide
         });
         const mats = {
-          brain: tissue(0x8b5cf6, 0.88),
+          brain: tissue(0xb88983, 0.88),
           heart: tissue(0xf04452, 0.72),
           liver: tissue(0xd97706, 0.86),
           cord: tissue(0xf0c674, 0.9),
@@ -1897,7 +1897,7 @@
         const pulses = [];
         const geo = new THREE.SphereGeometry(0.022, 12, 12);
         for (let i = 0; i < 18; i++) {
-          const mat = new THREE.MeshBasicMaterial({ color: 0xa78bfa });
+          const mat = new THREE.MeshBasicMaterial({ color: 0xa97873 });
           const mesh = new THREE.Mesh(geo, mat);
           simGroup.add(mesh);
           pulses.push({ mesh, t: i / 18, nerveIdx: i % 4 });
