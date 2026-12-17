@@ -1763,13 +1763,27 @@
         }
 
         async function fetchRemoteConfigText() {
-            const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 5000);
-            try {
-                const r = await fetch(CFG_URL, { signal: ctl.signal, cache: 'no-store' });
-                if (!r.ok) return null;
-                const d = await r.json();
-                return (d.fields && d.fields.json && d.fields.json.stringValue) || null;
-            } catch { return null; } finally { clearTimeout(t); }
+            // Firestore can be slow on mobile networks. A short single timeout caused
+            // first-visit users to fall back to the two factory products unnecessarily.
+            for (let attempt = 0; attempt < 3; attempt++) {
+                const ctl = new AbortController();
+                const t = setTimeout(() => ctl.abort(), 15000);
+                try {
+                    const r = await fetch(CFG_URL, { signal: ctl.signal, cache: 'no-store' });
+                    if (r.ok) {
+                        const d = await r.json();
+                        const value = d.fields && d.fields.json && d.fields.json.stringValue;
+                        if (typeof value === 'string' && value.trim()) return value;
+                    }
+                    // Retry transient server failures; a permission/not-found response
+                    // will not improve by repeating the same request.
+                    if (r.status < 500) return null;
+                } catch {
+                    // Retry network errors and timeouts before using the local fallback.
+                } finally { clearTimeout(t); }
+                if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 1000 * (attempt + 1)));
+            }
+            return null;
         }
 
         // Build the (A+C)-B table for n lots (ids lotN-a / -b / -c / -result are what the rest of the code uses)
