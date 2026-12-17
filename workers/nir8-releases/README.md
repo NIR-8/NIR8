@@ -1,0 +1,33 @@
+# NIR8 public Android release feed
+
+This Worker provides a public, artifact-only update channel so Android apps can continue checking for signed APKs if their source repositories become private.
+
+## Public endpoints
+
+- `GET /{app}/latest.json` — current release manifest.
+- `GET /{app}/{version}.apk` — immutable APK download.
+- `GET /health` — service health response.
+
+Current app identifiers: `medtime`, `call-pilot`, `roadwave`, `onevault`.
+
+## Upload trust
+
+Main-branch GitHub Actions release jobs obtain a short-lived GitHub OIDC token with audience `nir8-release-upload`. The Worker verifies the token signature using GitHub's published JWKS and checks the issuer, audience, repository, `refs/heads/main`, push event, and exact workflow path for the requested app. No long-lived upload credential is stored in a GitHub repository.
+
+Only public APK bytes and non-sensitive release metadata are stored. The upload includes version, Android versionCode, UTC release date, and SHA-256 digest. Uploads are limited to 20 MiB.
+
+## Storage and consistency
+
+APK files use immutable versioned keys in the `NIR8_RELEASE_DISTRIBUTION` Workers KV namespace. The latest manifest is a separate pointer. KV is eventually consistent, so a newly published manifest may take time to appear at every edge; clients retry on their normal update-check interval. GitHub Releases remain a fallback during migration.
+
+## Security and release policy
+
+- Never upload user data, logs, database exports, keystore files, or secrets.
+- Only stable-signed APKs with verified signing continuity should be published.
+- RoadWave and OneVault are mapped but are not yet wired to upload until their signing continuity is verified.
+- Public download URLs are intentionally unauthenticated; the upload endpoint is OIDC-protected.
+- Keep source repositories public until every app updater and signed distribution path has been verified.
+
+## Deploy
+
+Use Wrangler with this directory's `wrangler.jsonc`. The production Worker is `nir8-releases` on the account's workers.dev subdomain. Do not create a second KV namespace; keep the existing namespace binding ID in the config.
