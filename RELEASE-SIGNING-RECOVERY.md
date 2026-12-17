@@ -4,6 +4,15 @@ Date: 2026-12-17
 
 This document records verified signing blockers discovered while preparing the five NIR8 repositories for a public artifact feed and eventual private source repositories. It is a safety record, not authorization to rotate keys, uninstall apps, change package IDs, or distribute replacement APKs.
 
+## MedTime — signing continuity verified for adjacent builds
+
+The actual APK artifacts from MedTime builds 299 and 300 were inspected. Both have the same SHA-256 signing-certificate fingerprint:
+
+- Subject: `CN=MedTime Debug, OU=Personal, O=NIR-8, L=Hyderabad, ST=Telangana, C=IN`
+- SHA-256: `f1e7c3d5a8defc0c68696bec303465ec9ffe3a2226d867bae965921fed5a47d0`
+
+The certificate subject contains the word "Debug" because the workflow builds the debug variant, but the APK is signed with the configured persistent private keystore. The identical fingerprints across builds 299 and 300 establish signing continuity for those artifacts. Continue to keep the private keystore out of source control and verify any future signing-key changes before distribution.
+
 ## OneVault — inconsistent debug signing
 
 The OneVault Android workflow currently builds `assembleDebug`. Its stable signing path is enabled only when all four GitHub Actions secrets are present:
