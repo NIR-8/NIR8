@@ -83,6 +83,11 @@ service cloud.firestore {
         && request.resource.data.payload.size() <= 700000;
     }
 
+    // OneVault's owner-only profile document.
+    match /users/{uid}/profile/main {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
     match /users/{uid}/apps/pickup/data/state {
       allow read: if ownsAppNamespace(uid, 'pickup');
       allow create, update: if ownsAppNamespace(uid, 'pickup') && validAppState();
