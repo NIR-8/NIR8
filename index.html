@@ -1761,13 +1761,41 @@
         }
 
         async function fetchRemoteConfigText() {
-            const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 5000);
-            try {
-                const r = await fetch(CFG_URL, { signal: ctl.signal, cache: 'no-store' });
-                if (!r.ok) return null;
-                const d = await r.json();
-                return (d.fields && d.fields.json && d.fields.json.stringValue) || null;
-            } catch { return null; } finally { clearTimeout(t); }
+            // Firestore can be slow on mobile networks. Retry transient failures instead
+            // of silently leaving the calculator on its two-product factory defaults.
+            for (let attempt = 1; attempt <= 3; attempt++) {
+                const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 15000);
+                try {
+                    const r = await fetch(CFG_URL, { signal: ctl.signal, cache: 'no-store' });
+                    if (r.ok) {
+                        const d = await r.json();
+                        const fields = d && d.fields;
+                        const field = fields && fields.json;
+                        if (field && typeof field.stringValue === 'string' && field.stringValue.trim()) return field.stringValue;
+                        // Accept a Firestore map too, for compatibility with manually migrated documents.
+                        if (field && field.mapValue && field.mapValue.fields) {
+                            const decode = (f) => {
+                                if (!f || typeof f !== 'object') return null;
+                                if (f.stringValue !== undefined) return f.stringValue;
+                                if (f.integerValue !== undefined) return Number(f.integerValue);
+                                if (f.doubleValue !== undefined) return Number(f.doubleValue);
+                                if (f.booleanValue !== undefined) return f.booleanValue;
+                                if (f.nullValue !== undefined) return null;
+                                if (f.arrayValue) return (f.arrayValue.values || []).map(decode);
+                                if (f.mapValue) return Object.fromEntries(Object.entries(f.mapValue.fields || {}).map(([k, v]) => [k, decode(v)]));
+                                return null;
+                            };
+                            return JSON.stringify(decode(field));
+                        }
+                        return null;
+                    }
+                    if (r.status < 500 && r.status !== 429) return null;
+                } catch (e) {
+                    // Retry network errors and timeouts; the next attempt gets a fresh controller.
+                } finally { clearTimeout(t); }
+                if (attempt < 3) await new Promise(resolve => setTimeout(resolve, 700 * attempt));
+            }
+            return null;
         }
 
         // Build the (A+C)-B table for n lots (ids lotN-a / -b / -c / -result are what the rest of the code uses)
