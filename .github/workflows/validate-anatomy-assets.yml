@@ -6,6 +6,7 @@ on:
       - feat/anatomy-complete-systems
     paths:
       - anatomy.html
+      - _headers
       - assets/models/anatomy/**
       - assets/js/three/addons/**
       - assets/js/three/THIRD_PARTY_NOTICES.md
