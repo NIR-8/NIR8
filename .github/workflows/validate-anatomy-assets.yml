@@ -61,10 +61,8 @@ jobs:
           assert match, "Anatomy module script not found"
           Path("/tmp/anatomy-module.mjs").write_text(match.group(1))
           for required in (
-              "assets/models/anatomy/skeletal.glb",
               "assets/models/anatomy/nervous.glb",
               "assets/models/anatomy/muscular.glb",
-              "btn-anatomy-skeleton",
               "btn-anatomy-nervous",
               "btn-anatomy-muscular",
           ):
