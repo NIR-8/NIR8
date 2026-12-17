@@ -15,7 +15,6 @@ Marrow's redistributed GLB derivatives are offered under **Creative Commons Attr
 
 **Files**
 
-- `skeletal.glb` — whole-body skeletal system.
 - `nervous.glb` — whole-body nervous system, including brain structures, spinal cord and peripheral nerves.
 - `muscular.glb` — whole-body muscular system.
 
