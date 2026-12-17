@@ -1,0 +1,18 @@
+{
+  "source": "https://marrow.akhan.me/downloads/",
+  "license": "CC BY-SA 4.0",
+  "assets": {
+    "skeletal.glb": {
+      "bytes": 1601015,
+      "sha256": "a106adde661109abdacc50cd3a112625ddfe678f13f9fa08a4e5a8fe441dc958"
+    },
+    "nervous.glb": {
+      "bytes": 1444797,
+      "sha256": "6d214206ac137bb3f4368ddf9d824f3118bdb2e6283d24649b7a5dc35609e38f"
+    },
+    "muscular.glb": {
+      "bytes": 2570028,
+      "sha256": "111dfd90a182802d3a4da81be3f4e7bfd05f58a5b73ac10b53f3a5b6b9ad7a3d"
+    }
+  }
+}
