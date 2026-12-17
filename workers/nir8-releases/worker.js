@@ -1,6 +1,6 @@
 const APPS = {
-  "medtime": { repository: "NIR-8/Medtime", workflow: "NIR-8/Medtime/.github/workflows/build.yml@refs/heads/main" },
-  "call-pilot": { repository: "NIR-8/Call-pilot", workflow: "NIR-8/Call-pilot/.github/workflows/android.yml@refs/heads/main" },
+  "medtime": { repository: "NIR-8/Medtime", repositoryId: "1482431267", workflow: "NIR-8/Medtime/.github/workflows/build.yml@refs/heads/main" },
+  "call-pilot": { repository: "NIR-8/Call-pilot", repositoryId: "1491649517", workflow: "NIR-8/Call-pilot/.github/workflows/android.yml@refs/heads/main" },
 };
 const AUDIENCE = "nir8-release-upload";
 const ISSUER = "https://token.actions.githubusercontent.com";
@@ -33,7 +33,7 @@ async function verifyGitHubToken(token,app) {
   if(!valid)throw new Error("Invalid upload token signature");
   const now=Math.floor(Date.now()/1000),audienceOk=claims.aud===AUDIENCE||(Array.isArray(claims.aud)&&claims.aud.includes(AUDIENCE)),policy=APPS[app];
   if(!policy||!audienceOk||claims.iss!==ISSUER||!claims.exp||claims.exp<now||(claims.nbf&&claims.nbf>now)||
-    claims.repository!==policy.repository||claims.ref!=="refs/heads/main"||claims.event_name!=="push"||claims.workflow_ref!==policy.workflow)
+    claims.repository!==policy.repository||String(claims.repository_id)!==policy.repositoryId||String(claims.repository_owner_id)!=="209222582"||claims.ref!=="refs/heads/main"||claims.event_name!=="push"||claims.workflow_ref!==policy.workflow)
     throw new Error("Upload token is not authorised for this app and workflow");
   return claims;
 }
