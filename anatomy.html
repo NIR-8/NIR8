@@ -1925,12 +1925,39 @@
 
           // Replace overlapping partial meshes only after the complete model
           // has loaded successfully, preserving the current fallback on errors.
-          if (system.id === 'skeleton' && typeof LAYERS !== 'undefined' && LAYERS.bones) {
-            LAYERS.bones.visible = false;
+          if (system.id === 'skeleton') {
+            if (typeof LAYERS !== 'undefined' && LAYERS.bones) LAYERS.bones.visible = false;
+            const pelvicParts = [];
+            root.traverse((node) => {
+              if (node.isMesh && /hip-bone|sacrum|coccyx/i.test(node.name || '')) pelvicParts.push(node);
+            });
+            if (PARTS && pelvicParts.length) {
+              (PARTS.pelvis || []).forEach((node) => { node.visible = false; });
+              PARTS.pelvis = pelvicParts;
+            }
+            // Keep the pharmacology marrow core, but remove its old partial femur shell.
+            if (anatomy.marrowCore && anatomy.marrowCore.parent) {
+              anatomy.marrowCore.parent.children.forEach((node) => {
+                if (node !== anatomy.marrowCore) node.visible = false;
+              });
+            }
           }
           if (system.id === 'nervous') {
-            if (anatomy.leftHemi) anatomy.leftHemi.visible = false;
-            if (anatomy.spinalCord) anatomy.spinalCord.visible = false;
+            const brainParts = [], spinalCordParts = [], peripheralNerves = [];
+            root.traverse((node) => {
+              if (!node.isMesh) return;
+              const name = node.name || '';
+              if (/brain|enceph|cerebr|cerebell|medulla|amygdala|basal-ganglia|frontal-lobe|hippocampus|hypothalamus|insula|limbic-lobe|midbrain|occipital-lobe|pons|temporal-lobe|thalamus/i.test(name)) brainParts.push(node);
+              else if (/spinal-cord/i.test(name)) spinalCordParts.push(node);
+              else if (/nerve|plexus|sympathetic-trunk/i.test(name)) peripheralNerves.push(node);
+            });
+            if (PARTS) {
+              if (brainParts.length) PARTS.brain = brainParts;
+              if (spinalCordParts.length) PARTS.cord = spinalCordParts;
+              if (peripheralNerves.length) PARTS.nerves = peripheralNerves;
+            }
+            if (brainParts.length && anatomy.leftHemi) anatomy.leftHemi.visible = false;
+            if (spinalCordParts.length && anatomy.spinalCord) anatomy.spinalCord.visible = false;
             if (anatomy.brainGroup) anatomy.brainGroup.visible = false;
           }
           if (button) {
