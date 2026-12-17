@@ -1,8 +1,6 @@
 const APPS = {
   "medtime": { repository: "NIR-8/Medtime", workflow: "NIR-8/Medtime/.github/workflows/build.yml@refs/heads/main" },
   "call-pilot": { repository: "NIR-8/Call-pilot", workflow: "NIR-8/Call-pilot/.github/workflows/android.yml@refs/heads/main" },
-  "roadwave": { repository: "NIR-8/Roadwave", workflow: "NIR-8/Roadwave/.github/workflows/signalfinder.yml@refs/heads/main" },
-  "onevault": { repository: "NIR-8/OneVault", workflow: "NIR-8/OneVault/.github/workflows/android.yml@refs/heads/main" }
 };
 const AUDIENCE = "nir8-release-upload";
 const ISSUER = "https://token.actions.githubusercontent.com";
