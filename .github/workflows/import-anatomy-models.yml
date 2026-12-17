@@ -71,6 +71,27 @@ jobs:
           Educational visualization only; not for diagnosis or treatment.
           EOF
 
+      - name: Validate GLB files and JavaScript module syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          for name in ("skeletal.glb", "nervous.glb", "muscular.glb"):
+              data = Path("assets/models/anatomy", name).read_bytes()
+              assert data[:4] == b"glTF", f"{name} is not a GLB v2 file"
+              assert len(data) > 10000, f"{name} is unexpectedly small"
+          html = Path("anatomy.html").read_text()
+          match = re.search(r'<script type="module">(.*?)</script>', html, re.S)
+          assert match, "Anatomy module script not found"
+          Path("/tmp/anatomy-module.mjs").write_text(match.group(1))
+          PY
+          node --check /tmp/anatomy-module.mjs
+          node --check --input-type=module < assets/js/three/addons/loaders/GLTFLoader.js
+          node --check --input-type=module < assets/js/three/addons/utils/BufferGeometryUtils.js
+          node --check --input-type=module < assets/js/three/addons/libs/meshopt_decoder.module.js
+
       - name: Commit the imported model assets
         shell: bash
         run: |
