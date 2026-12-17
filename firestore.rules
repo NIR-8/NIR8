@@ -67,6 +67,11 @@ service cloud.firestore {
       allow read, delete: if isPhone();
     }
 
+    // OneVault's owner-only profile document. No recursive /users wildcard is allowed.
+    match /users/{uid}/profile/main {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
     // MedTime application records are isolated by Firebase Auth UID.
     // Each account may access only its own medicines, dose history, settings and
     // compressed medicine-photo documents. Photo payloads are capped below the
