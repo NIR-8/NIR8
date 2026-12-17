@@ -1,76 +1,51 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
 
-    function signedIn() { return request.auth != null; }
-    // Admin: the Email/Password account you created in Firebase Authentication.
-    function isAdmin() { return signedIn() && request.auth.uid in ['OZsXflHHvVSf3GPFjWaCkBinehG2', 'EsTjJPQyArUUKEeWURDTGNhJ1V23']; }
-    // Phone: the account the Pickup app signs in with (Email/Password user phone@calls.nir8.invalid). It can only ADD call-log entries.
-    function isPhone() { return signedIn() && request.auth.token.email == 'phone@calls.nir8.invalid'; }
-    // Vault owner: sign-in account "<username>@vault.nir8.invalid" may only touch vaults/<username>
-    function ownsVault(u) { return signedIn() && request.auth.token.email == u + '@vault.nir8.invalid'; }
+    function isAdmin() {
+      return signedIn() && request.auth.uid in [
+        'OZsXflHHvVSf3GPFjWaCkBinehG2',
+        'EsTjJPQyArUUKEeWURDTGNhJ1V23'
+      ];
+    }
 
-    // everyone can read the live calculator config; only the admin can change it
+    function isPhoneAccount() {
+      return signedIn()
+        && request.auth.token.email == 'phone@calls.nir8.invalid';
+    }
+
+    function ownsVault(username) {
+      return signedIn() && (
+        request.auth.token.email == username + '@vault.nir8.invalid'
+        || (
+          username == '232615'
+          && request.auth.token.email == 'tvk.manojkumar15@gmail.com'
+        )
+      );
+    }
+
+    // NIR8 calculator: public read is intentional; writes remain admin-only.
     match /config/app {
       allow read: if true;
       allow write: if isAdmin();
     }
-    // history, signing key and any other config docs: admin only
+
+    // Calculator history, signing keys, and other config documents.
     match /config/{other} {
       allow read, write: if isAdmin();
     }
 
-    // Vaults (client-side encrypted).
-    // Legacy documents without authBound remain readable only by their authenticated Vault owner,
-    // allowing the normal login migration without exposing encrypted vaults to anonymous visitors.
-    match /vaults/{u} {
-      // Every user owns their own Vault. The account 232615 also has admin permissions.
-      allow read: if ownsVault(u) || (u == '232615' && isAdmin());
-      allow delete: if ownsVault(u) || (u == '232615' && isAdmin());
-      allow create, update: if (ownsVault(u) || (u == '232615' && isAdmin()))
-        && request.resource.data.authBound == true
-        && request.resource.data.keys().hasAll(['salt', 'verifyToken', 'entries'])
-        && request.resource.data.salt is string
-        && request.resource.data.verifyToken is string
-        && request.resource.data.entries is list
-        && request.resource.data.entries.size() <= 500;
+    // Shared OneVault/app namespace. Each signed-in user can access only
+    // documents beneath their own Firebase Auth UID.
+    match /users/{uid}/{document=**} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
     }
 
-    // Call log (encrypted on the phone): the phone may add entries, only the admin can read or delete them.
-    match /calllogs/{id} {
-      allow create: if isPhone()
-        && request.resource.data.keys().hasOnly(['ts', 'salt', 'data'])
-        && request.resource.data.ts is int
-        && request.resource.data.salt is string && request.resource.data.salt.size() < 40
-        && request.resource.data.data is string && request.resource.data.data.size() < 4000;
-      allow read, delete: if isAdmin();
-    }
-
-    // Phone status (encrypted heartbeat): the phone writes it, only the admin reads it.
-    match /status/phone {
-      allow create, update: if isPhone()
-        && request.resource.data.keys().hasOnly(['ts', 'salt', 'data'])
-        && request.resource.data.ts is int
-        && request.resource.data.salt is string && request.resource.data.salt.size() < 40
-        && request.resource.data.data is string && request.resource.data.data.size() < 2000;
-      allow read: if isAdmin();
-    }
-
-    // Commands from the website (encrypted with your passphrase key, so only you can make a valid one):
-    // the admin adds them, the phone reads and deletes them.
-    match /commands/{id} {
-      allow create: if isAdmin()
-        && request.resource.data.keys().hasOnly(['ts', 'salt', 'data'])
-        && request.resource.data.ts is int
-        && request.resource.data.salt is string && request.resource.data.salt.size() < 40
-        && request.resource.data.data is string && request.resource.data.data.size() < 4000;
-      allow read, delete: if isPhone();
-    }
-
-    // MedTime application records are isolated by Firebase Auth UID.
-    // Each account may access only its own medicines, dose history, settings and
-    // compressed medicine-photo documents. Photo payloads are capped below the
-    // Firestore 1 MiB document limit; no public or cross-user access is granted.
+    // MedTime's intended collections remain explicitly UID-scoped.
+    // The parent /users rule above also grants that same owner access.
     match /users/{userId}/apps/medtime/{collection}/{documentId} {
       function ownsMedTimeAccount() {
         return signedIn() && request.auth.uid == userId;
@@ -78,17 +53,51 @@ service cloud.firestore {
       function allowedMedTimeCollection() {
         return collection in ['medicines', 'history', 'settings', 'photos'];
       }
-      allow read: if ownsMedTimeAccount() && allowedMedTimeCollection();
+      allow read, delete: if ownsMedTimeAccount() && allowedMedTimeCollection();
       allow create, update: if ownsMedTimeAccount()
         && allowedMedTimeCollection()
         && request.resource.data.keys().hasOnly(['payload'])
         && request.resource.data.keys().hasAll(['payload'])
         && request.resource.data.payload is string
         && request.resource.data.payload.size() <= 700000;
-      allow delete: if ownsMedTimeAccount() && allowedMedTimeCollection();
     }
 
-    // everything else is closed
+    // Legacy Vault documents: preserve username-based accounts and the
+    // administrator Gmail mapping for username 232615.
+    match /vaults/{username} {
+      allow read, write: if ownsVault(username)
+        || (username == '232615' && isAdmin());
+    }
+
+    // PICKUP encrypted call logs. Phone may append/inspect; admins manage.
+    match /calllogs/{logId} {
+      allow create: if isPhoneAccount() || isAdmin();
+      allow read, delete: if isPhoneAccount() || isAdmin();
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ts', 'salt', 'data'])
+        && request.resource.data.ts is int
+        && request.resource.data.salt is string
+        && request.resource.data.data is string;
+    }
+
+    // Phone status: phone heartbeat plus administrator maintenance access.
+    match /status/phone {
+      allow create, update: if isPhoneAccount() || isAdmin();
+      allow read: if isAdmin();
+      allow delete: if false;
+    }
+
+    // Website commands are created/managed by admins and consumed by PICKUP.
+    match /commands/{commandId} {
+      allow create: if isAdmin();
+      allow read, delete: if isPhoneAccount() || isAdmin();
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['salt', 'data'])
+        && request.resource.data.salt is string
+        && request.resource.data.data is string;
+    }
+
+    // Deny every path not explicitly covered above.
     match /{document=**} {
       allow read, write: if false;
     }
