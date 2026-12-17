@@ -869,9 +869,6 @@
       <button class="hud-btn active" id="btn-full" data-preset="full" title="Full body with all parts (default)">
         <span>🧍 Full Body</span>
       </button>
-      <button class="hud-btn active" id="btn-anatomy-skeleton" type="button" aria-pressed="true" title="Toggle complete skeleton">
-        <span>🦴 Skeleton</span>
-      </button>
       <button class="hud-btn active" id="btn-anatomy-nervous" type="button" aria-pressed="true" title="Toggle complete nervous system">
         <span>⚡ Nerves</span>
       </button>
@@ -1756,10 +1753,7 @@
     // ===== Real anatomy (NIH 3D Visible Human meshes, simplified & embedded) =====
     // Isolate mode: show only the selected drug's organ (toggle with F or the toolbar button)
     const ISO = { on: false };
-    // The imported whole-body skeleton replaces the legacy translucent bone layer.
-    // Keep this false as the persistent layer state so applyIsolation() cannot
-    // turn the old skeleton back on after the GLB model has loaded.
-    const LAYSTATE = { bones: false, lungs: true, kidneys: false, gut: false, vessels: false };
+    const LAYSTATE = { bones: true, lungs: true, kidneys: false, gut: false, vessels: false };
     const LAYBTN = {};
     let PARTS = null, LAYERS = null, BODY = null;
     function buildRealAnatomy() {
@@ -1842,7 +1836,6 @@
     // page open; the muscular model preloads in the background and starts hidden.
     const completeAnatomySystems = Object.create(null);
     const anatomySystemConfig = [
-      { id: 'skeleton', label: 'Skeleton', url: '/assets/models/anatomy/skeletal.glb', color: 0xe7ddc9, emissive: 0x30281e, visible: true, loading: null },
       { id: 'nervous', label: 'Nerves', url: '/assets/models/anatomy/nervous.glb', color: 0xe9c46a, emissive: 0x493514, visible: true, loading: null },
       { id: 'muscular', label: 'Muscles', url: '/assets/models/anatomy/muscular.glb', color: 0xb65c5c, emissive: 0x351515, visible: false, loading: null }
     ];
@@ -1928,36 +1921,6 @@
 
           // Replace overlapping partial meshes only after the complete model
           // has loaded successfully, preserving the current fallback on errors.
-          if (system.id === 'skeleton') {
-            // The complete GLB is the sole visible skeletal system. Disable the
-            // legacy translucent bone layer persistently (applyIsolation reads
-            // LAYSTATE and can otherwise re-enable it after initial loading).
-            LAYSTATE.bones = false;
-            if (LAYERS && LAYERS.bones) LAYERS.bones.visible = false;
-            if (LAYBTN.bones) LAYBTN.bones.classList.remove('active');
-
-            // Hide the old embedded pelvis even when the imported GLB uses mesh
-            // names that do not match our pelvis interaction-name filter.
-            (PARTS.pelvis || []).forEach((node) => { node.visible = false; });
-            // applyIsolation() runs every animation frame and re-enables every
-            // key in PARTS during Full Body mode. Remove the replaced legacy
-            // pelvis from that registry so it cannot reappear over the GLB.
-            if (PARTS) PARTS.pelvis = [];
-            const pelvicParts = [];
-            root.traverse((node) => {
-              if (node.isMesh && /hip-bone|sacrum|coccyx/i.test(node.name || '')) pelvicParts.push(node);
-            });
-            if (PARTS && pelvicParts.length) {
-              (PARTS.pelvis || []).forEach((node) => { node.visible = false; });
-              PARTS.pelvis = pelvicParts;
-            }
-            // Keep the pharmacology marrow core, but remove its old partial femur shell.
-            if (anatomy.marrowCore && anatomy.marrowCore.parent) {
-              anatomy.marrowCore.parent.children.forEach((node) => {
-                if (node !== anatomy.marrowCore) node.visible = false;
-              });
-            }
-          }
           if (system.id === 'nervous') {
             const brainParts = [], spinalCordParts = [], peripheralNerves = [];
             root.traverse((node) => {
