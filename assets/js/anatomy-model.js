@@ -8,7 +8,13 @@ const SYSTEMS = ['skin', 'skeleton', 'muscles', 'organs', 'vessels', 'nerves'];
 
 export async function loadNIR8Anatomy({ scale = 1, y = 0 } = {}) {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const gltf = await loader.loadAsync(NIR8_ANATOMY_MODEL_URL);
+  const [gltf, catalog] = await Promise.all([
+    loader.loadAsync(NIR8_ANATOMY_MODEL_URL),
+    fetch('https://cdn.jsdelivr.net/npm/open-anatomy-3d@0.1.0/catalog.json')
+      .then((response) => response.ok ? response.json() : [])
+      .catch(() => [])
+  ]);
+  const colorByKey = new Map(catalog.map((part) => [part.key, part.color]));
   const root = gltf.scene;
   root.name = 'NIR8RealisticAnatomy';
   root.scale.setScalar(scale);
@@ -29,11 +35,15 @@ export async function loadNIR8Anatomy({ scale = 1, y = 0 } = {}) {
   root.traverse((obj) => {
     if (!obj.isMesh || !obj.material) return;
     let owner = obj;
-    while (owner && !SYSTEMS.includes(owner.name)) owner = owner.parent;
-    const system = owner && owner.name;
+    while (owner && !colorByKey.has(owner.name) && !SYSTEMS.includes(owner.name)) owner = owner.parent;
+    const partColor = owner && colorByKey.get(owner.name);
+    let systemOwner = obj;
+    while (systemOwner && !SYSTEMS.includes(systemOwner.name)) systemOwner = systemOwner.parent;
+    const system = systemOwner && systemOwner.name;
     const alpha = opacity[system] ?? 1;
     const clone = (material) => {
       const m = material.clone();
+      if (partColor && m.color) m.color.set(partColor);
       m.roughness = Math.max(m.roughness ?? 0.6, 0.48);
       m.metalness = 0;
       if (alpha < 1) {
