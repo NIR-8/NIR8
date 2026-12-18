@@ -545,7 +545,7 @@
 
       // Internal Neural Synaptic Spline Pathways
       const brainSplineMat = new THREE.MeshBasicMaterial({
-        color: 0x7dd3fc,
+        color: 0xead4c9,
         transparent: true,
         opacity: 0.65
       });
