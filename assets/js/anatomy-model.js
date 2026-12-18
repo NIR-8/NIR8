@@ -1,10 +1,7 @@
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
-const MODEL_URLS = [
-  'https://cdn.jsdelivr.net/npm/open-anatomy-3d@0.1.0/models/anatomy-male.glb',
-  'https://raw.githubusercontent.com/MervinR07/open-anatomy-3d/main/packages/open-anatomy-3d/models/anatomy-male.glb'
-];
+const MODEL_URLS = ['/assets/anatomy/anatomy-male.glb'];
 const CATALOG_URL = '/assets/anatomy/catalog.json';
 const SYSTEMS = ['skin', 'skeleton', 'muscles', 'organs', 'vessels', 'nerves'];
 let modelPromise;
