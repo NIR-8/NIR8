@@ -845,7 +845,6 @@
     .explorer-sidebar { max-height: min(60vh, calc(100vh - 110px)); height: auto; }
     @media (min-width: 921px) { .inspector-sheet { max-width: 360px; } }
 </style>
-  <link rel="stylesheet" href="/assets/css/vibrant-clinical.css?v=20261215">
 </head>
 <body class="overview">
 
@@ -1262,7 +1261,7 @@
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
+    renderer.toneMappingExposure = 1.15;
     webglContainer.appendChild(renderer.domElement);
 
     // CSS2DRenderer for crisp HTML anatomical labels
@@ -1277,9 +1276,9 @@
 
     const bloomPass = new UnrealBloomPass(
       new THREE.Vector2(window.innerWidth, window.innerHeight),
-      0.34, // restrained bloom keeps real tissue surfaces readable
-      0.38, // tighter halo around highlighted structures
-      0.88  // only the brightest highlights should bloom
+      0.62, // strength
+      0.55, // radius
+      0.72  // threshold so only emissive organs/nodes glow cleanly
     );
     composer.addPass(bloomPass);
 
@@ -1298,14 +1297,13 @@
       camAnim.active = false;
     });
 
-    // Neutral clinical studio lighting: natural tissue colors, soft highlights,
-    // and enough rim separation to keep the translucent body readable.
-    scene.add(new THREE.AmbientLight(0x87919b, 1.05));
-    const keyLight = new THREE.DirectionalLight(0xffe8dc, 1.45);
+    // Clinical Studio Lighting
+    scene.add(new THREE.AmbientLight(0x1e3a5f, 0.9));
+    const keyLight = new THREE.DirectionalLight(0x7dd3fc, 1.35);
     keyLight.position.set(2.5, 4.5, 3.5);
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0x9aafbd, 0.62);
+    const rimLight = new THREE.DirectionalLight(0x2dd4bf, 0.95);
     rimLight.position.set(-3.5, 2.0, -3.0);
     scene.add(rimLight);
 
@@ -1483,9 +1481,9 @@
         geo.computeVertexNormals();
 
         const mat = new THREE.MeshStandardMaterial({
-          color: 0xc98282,
-          emissive: 0x4d2424,
-          emissiveIntensity: 0.10,
+          color: 0x38bdf8,
+          emissive: 0x0284c7,
+          emissiveIntensity: 0.55,
           roughness: 0.35,
           metalness: 0.1,
           transparent: true,
@@ -1504,9 +1502,9 @@
       // Cerebellum
       const cerebGeo = new THREE.SphereGeometry(0.085, 20, 20);
       const cerebMat = new THREE.MeshStandardMaterial({
-        color: 0xb76f76,
-        emissive: 0x49252a,
-        emissiveIntensity: 0.10,
+        color: 0x60a5fa,
+        emissive: 0x1d4ed8,
+        emissiveIntensity: 0.5,
         transparent: true,
         opacity: 0.65
       });
@@ -1524,7 +1522,7 @@
 
       // Internal Neural Synaptic Spline Pathways
       const brainSplineMat = new THREE.MeshBasicMaterial({
-        color: 0xead4c9,
+        color: 0x7dd3fc,
         transparent: true,
         opacity: 0.65
       });
@@ -1565,7 +1563,7 @@
         new THREE.Vector3(0, 0.44, -0.07)
       ]);
       const spinalMat = new THREE.MeshBasicMaterial({
-        color: 0xf0c674,
+        color: 0xa78bfa,
         transparent: true,
         opacity: 0.72
       });
@@ -1616,9 +1614,9 @@
       heartGeo.computeVertexNormals();
 
       const heartMat = new THREE.MeshStandardMaterial({
-        color: 0xa8323e,
-        emissive: 0x5f1723,
-        emissiveIntensity: 0.16,
+        color: 0xf43f5e,
+        emissive: 0xe11d48,
+        emissiveIntensity: 0.78,
         roughness: 0.3,
         transparent: true,
         opacity: 0.82
@@ -1630,9 +1628,9 @@
 
       // Aortic Arch, Descending Aorta, Carotids, & Iliac/Femoral Arteries
       const vesselMat = new THREE.MeshStandardMaterial({
-        color: 0xb83242,
-        emissive: 0x641b28,
-        emissiveIntensity: 0.12,
+        color: 0xfb7185,
+        emissive: 0xbe123c,
+        emissiveIntensity: 0.55,
         transparent: true,
         opacity: 0.55
       });
@@ -1683,9 +1681,9 @@
       liverGeo.computeVertexNormals();
 
       const liverMat = new THREE.MeshStandardMaterial({
-        color: 0x783b32,
-        emissive: 0x351b1a,
-        emissiveIntensity: 0.10,
+        color: 0x38bdf8,
+        emissive: 0x0369a1,
+        emissiveIntensity: 0.45,
         transparent: true,
         opacity: 0.56
       });
@@ -1697,14 +1695,14 @@
       // --- E. FEMUR & PELVIS BONE MARROW CORE (Eltrombopag Platelet Production) ---
       const boneGroup = new THREE.Group();
       const boneShellMat = new THREE.MeshBasicMaterial({
-        color: 0xe8dfc8,
+        color: 0x94a3b8,
         transparent: true,
         opacity: 0.2
       });
       const marrowMat = new THREE.MeshStandardMaterial({
-        color: 0x9d5148,
-        emissive: 0x4d2525,
-        emissiveIntensity: 0.16,
+        color: 0xfbbf24,
+        emissive: 0xd97706,
+        emissiveIntensity: 0.65,
         transparent: true,
         opacity: 0.72
       });
@@ -1732,7 +1730,7 @@
       }
       bloodGeo.setAttribute('position', new THREE.BufferAttribute(bloodPositions, 3));
       const bloodMat = new THREE.PointsMaterial({
-        color: 0xb83242,
+        color: 0xfb7185,
         size: 0.024,
         transparent: true,
         opacity: 0.85
@@ -1768,42 +1766,18 @@
           const m = new THREE.Mesh(g, mat); m.position.copy(c); grp.add(m); return m;
         };
         const old = { brain: anatomy.brainGroup, heart: anatomy.heart, liver: anatomy.liver, cord: anatomy.spinalCord };
-        // Natural, non-emissive tissue materials for the embedded anatomical meshes.
-        // The holographic body remains a navigation silhouette; organs use subdued
-        // clinical colors and rough surfaces so their actual geometry stays legible.
-        // Saturated, organ-specific colours improve 3D model readability without
-        // changing the approved dark navy page background or its surrounding UI.
-        const tissue = (color, roughness = 0.82) => new THREE.MeshStandardMaterial({
-          color, emissive: color, emissiveIntensity: 0.08,
-          roughness, metalness: 0.0, side: THREE.DoubleSide
-        });
-        const mats = {
-          brain: tissue(0xc98282, 0.88),
-          heart: tissue(0xa8323e, 0.78),
-          liver: tissue(0x783b32, 0.88),
-          cord: tissue(0xe6d5a8, 0.9),
-          marrow: tissue(0x9d5148, 0.88),
-          pelvis: tissue(0xe8dfc8, 0.9)
-        };
+        const mats = { brain: anatomy.leftHemi.material, heart: anatomy.heart.material, liver: anatomy.liver.material, cord: anatomy.spinalCord.material, marrow: anatomy.marrowCore.material };
         Object.values(old).forEach((o) => { o.visible = false; });
         anatomy.leftHemi = mk('brain', mats.brain);
         anatomy.heart = mk('heart', mats.heart);
         anatomy.liver = mk('liver', mats.liver);
         anatomy.spinalCord = mk('spine', mats.cord);
-        const pelvisMesh = mk('pelvis', mats.pelvis);
-        mk('vessels', new THREE.MeshStandardMaterial({
-          color: 0xb83242, emissive: 0x641b28, emissiveIntensity: 0.035,
-          roughness: 0.78, metalness: 0.0,
-          transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide
-        }));
+        const pelvisMesh = mk('pelvis', mats.marrow);
+        mk('vessels', new THREE.MeshBasicMaterial({ color: 0xfb7185, transparent: true, opacity: 0.2, depthWrite: false }));
         const lay = {};
-        const L = (k, col, op) => mk(k, new THREE.MeshStandardMaterial({
-          color: col, emissive: col, emissiveIntensity: 0.07,
-          roughness: 0.88, metalness: 0.0,
-          transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide
-        }), REAL2);
-        lay.bones = L('bones', 0xe8dfc8, 0.62); lay.lungs = L('lungs', 0xd99a9a, 0.46);
-        lay.kidneys = L('kidneys', 0x85443d, 0.5); lay.gut = L('gut', 0xd98f91, 0.42);
+        const L = (k, col, op) => mk(k, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, depthWrite: false }), REAL2);
+        lay.bones = L('bones', 0xcbd5e1, 0.22); lay.lungs = L('lungs', 0x60a5fa, 0.16);
+        lay.kidneys = L('kidneys', 0xf59e0b, 0.35); lay.gut = L('gut', 0xfda4af, 0.14);
         lay.vessels = grp.children[grp.children.length - 5];
         ['kidneys', 'gut', 'vessels'].forEach((k) => { lay[k].visible = false; });
         masterGroup.add(grp);
