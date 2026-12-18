@@ -1825,7 +1825,7 @@
       applyIsolation();
       LEGACY_ANATOMY_NODES.forEach((o) => { o.visible = false; });
       const credit = document.createElement('div');
-      credit.textContent = '3D anatomy: BodyParts3D © DBCLS (CC BY 4.0), adapted by open-anatomy-3d (CC BY 4.0).';
+      credit.textContent = 'Anatomy: BodyParts3D © The Database Center for Life Science (CC BY 4.0). Modified by open-anatomy-3d (https://github.com/MervinR07/open-anatomy-3d), CC BY 4.0.';
       credit.style.cssText = 'position:fixed;left:12px;bottom:8px;z-index:30;max-width:min(560px,70vw);font:10px/1.35 Inter, sans-serif;color:#cbd5e1;background:rgba(4,8,18,.62);padding:5px 8px;border-radius:6px;pointer-events:none';
       document.body.appendChild(credit);
     }).catch((err) => console.warn('Realistic anatomy model could not load; retaining the original anatomy scene.', err));
