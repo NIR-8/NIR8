@@ -504,9 +504,9 @@
         geo.computeVertexNormals();
 
         const mat = new THREE.MeshStandardMaterial({
-          color: 0xc084fc,
-          emissive: 0x7e22ce,
-          emissiveIntensity: 0.34,
+          color: 0xc98282,
+          emissive: 0x4d2424,
+          emissiveIntensity: 0.10,
           roughness: 0.35,
           metalness: 0.1,
           transparent: true,
@@ -525,9 +525,9 @@
       // Cerebellum
       const cerebGeo = new THREE.SphereGeometry(0.085, 20, 20);
       const cerebMat = new THREE.MeshStandardMaterial({
-        color: 0xf0abfc,
-        emissive: 0xa21caf,
-        emissiveIntensity: 0.32,
+        color: 0xb76f76,
+        emissive: 0x49252a,
+        emissiveIntensity: 0.10,
         transparent: true,
         opacity: 0.65
       });
