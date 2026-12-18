@@ -1786,11 +1786,11 @@
           roughness, metalness: 0.0, side: THREE.DoubleSide
         });
         const mats = {
-          brain: tissue(0xc98282, 0.88),
-          heart: tissue(0xf04452, 0.72),
-          liver: tissue(0xd97706, 0.86),
-          cord: tissue(0xf0c674, 0.9),
-          marrow: tissue(0xe87937, 0.84)
+          brain: tissue(0xd98f88, 0.88),
+          heart: tissue(0xc94350, 0.76),
+          liver: tissue(0x8f5146, 0.88),
+          cord: tissue(0xc98a78, 0.9),
+          marrow: tissue(0xd98748, 0.84)
         };
         Object.values(old).forEach((o) => { o.visible = false; });
         anatomy.leftHemi = mk('brain', mats.brain);
@@ -1809,8 +1809,8 @@
           roughness: 0.88, metalness: 0.0,
           transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide
         }), REAL2);
-        lay.bones = L('bones', 0xe8dfc8, 0.62); lay.lungs = L('lungs', 0x5bbcff, 0.32);
-        lay.kidneys = L('kidneys', 0xb18cff, 0.5); lay.gut = L('gut', 0x32d6b0, 0.3);
+        lay.bones = L('bones', 0xe7dfca, 0.9); lay.lungs = L('lungs', 0xd98f88, 0.78);
+        lay.kidneys = L('kidneys', 0x98574f, 0.82); lay.gut = L('gut', 0xc77d72, 0.72);
         lay.vessels = grp.children[grp.children.length - 5];
         ['kidneys', 'gut', 'vessels'].forEach((k) => { lay[k].visible = false; });
         masterGroup.add(grp);
@@ -1841,19 +1841,43 @@
     ];
 
     function colorizeAnatomySystem(root, system) {
-      const brainPartPattern = /brain|enceph|cerebr|cerebell|medulla|amygdala|basal-ganglia|frontal-lobe|hippocampus|hypothalamus|insula|limbic-lobe|midbrain|occipital-lobe|pons|temporal-lobe|thalamus/i;
+      // Use named anatomical structures where available. Keep a restrained,
+      // tissue-like palette rather than applying one flat colour to every mesh.
+      const brain = /brain|enceph|cerebr|cerebell|medulla|amygdala|basal.?ganglia|frontal.?lobe|hippocampus|hypothalamus|insula|limbic|midbrain|occipital.?lobe|pons|temporal.?lobe|thalamus/i;
+      const spinal = /spinal.?cord|medulla.?spinalis/i;
+      const cranial = /cranial.?nerve|optic.?nerve|olfactory.?nerve|oculomotor|trochlear|trigeminal|abducens|facial.?nerve|vestibulocochlear|glossopharyngeal|vagus|accessory.?nerve|hypoglossal/i;
+      const tendon = /tendon|aponeurosis|fascia|ligament/i;
+      const paletteFor = (name) => {
+        if (system.id === 'nervous') {
+          if (brain.test(name)) return [0xd98f88, 0x4d2424];
+          if (spinal.test(name)) return [0xc98a78, 0x48251f];
+          if (cranial.test(name)) return [0xe0b85d, 0x493514];
+          return [0xe7c56f, 0x493514];
+        }
+        if (tendon.test(name)) return [0xe4d7bd, 0x403a2b];
+        // Skeletal muscles: varied natural reds distinguish muscle groups while
+        // preserving the original surface detail and texture maps.
+        const lower = name.toLowerCase();
+        let color = 0xb85e59;
+        if (/masseter|temporalis|facial|orbicular|extraocular/.test(lower)) color = 0xc87970;
+        else if (/pector|deltoid|bicep|tricep|brachial|forearm/.test(lower)) color = 0xb95d57;
+        else if (/rectus|oblique|transvers|abdom/.test(lower)) color = 0xa94f4d;
+        else if (/glute|quadricep|hamstring|gastrocnemius|soleus|tibial|calf/.test(lower)) color = 0xa94b49;
+        else if (/diaphragm|intercostal/.test(lower)) color = 0xc36b61;
+        return [color, 0x351515];
+      };
       root.traverse((node) => {
         if (!node.isMesh) return;
+        const name = node.name || node.parent?.name || '';
+        const [baseColor, emissiveColor] = paletteFor(name);
         const keepArray = Array.isArray(node.material);
         const sourceMaterials = keepArray ? node.material : [node.material];
-        const brainNode = system.id === 'nervous' && brainPartPattern.test(node.name || '');
-        const baseColor = brainNode ? 0xc98282 : system.color;
         const materials = sourceMaterials.map((source) => {
           const material = source.clone();
           if (material.color) material.color.setHex(baseColor);
-          if (material.emissive) material.emissive.setHex(brainNode ? 0x4d2424 : system.emissive);
-          if ('emissiveIntensity' in material) material.emissiveIntensity = 0.08;
-          if ('roughness' in material) material.roughness = 0.86;
+          if (material.emissive) material.emissive.setHex(emissiveColor);
+          if ('emissiveIntensity' in material) material.emissiveIntensity = 0.035;
+          if ('roughness' in material) material.roughness = 0.84;
           if ('metalness' in material) material.metalness = 0.0;
           material.needsUpdate = true;
           return material;
