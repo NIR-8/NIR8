@@ -1,5 +1,4 @@
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const MODEL_URLS = ['/assets/anatomy/anatomy-male.glb'];
 const CATALOG_URL = '/assets/anatomy/catalog.json';
@@ -18,7 +17,7 @@ async function loadModel(loader) {
 export async function loadNIR8Anatomy({ scale = 1, y = 0 } = {}) {
   if (!modelPromise) {
     modelPromise = (async () => {
-      const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+      const loader = new GLTFLoader();
       const [gltf, catalogResponse] = await Promise.all([
         loadModel(loader),
         fetch(CATALOG_URL, { cache: 'force-cache' })
