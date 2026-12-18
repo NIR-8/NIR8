@@ -11,9 +11,9 @@ export async function onRequest(context) {
     return new Response(request.method === 'HEAD' ? null : cached.body, { status: cached.status, headers });
   }
   let upstream;
-  try { upstream = await fetch(SOURCE, { redirect: 'follow', headers: { Accept: 'model/gltf-binary, application/octet-stream, */*' } }); }
+  try { upstream = await fetch(SOURCE, { redirect: 'follow', headers: { Accept: 'model/gltf-binary, application/octet-stream, */*', Referer: 'https://www.innerscene.com/tools/library/3d-parts/full-body-peripheral-nervous-system-figure-47f2ad6b', Origin: 'https://www.innerscene.com', 'User-Agent': 'Mozilla/5.0' } }); }
   catch (error) { return new Response('Nerve model temporarily unavailable', { status: 502 }); }
-  if (!upstream.ok) return new Response('Nerve model source returned ' + upstream.status, { status: 502 });
+  if (!upstream.ok) return new Response('Nerve model source returned ' + upstream.status, { status: 502, headers: { 'X-NIR8-Upstream-Status': String(upstream.status) } });
   const headers = new Headers(upstream.headers);
   headers.set('Content-Type', 'model/gltf-binary');
   headers.set('Cache-Control', 'public, max-age=31536000, immutable');
