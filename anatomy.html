@@ -2616,9 +2616,10 @@
           const target = REALISTIC_ANATOMY.getObjectByName(partName);
           if (system && target) {
             system.visible = true;
-            system.traverse((node) => { if (node !== system) node.visible = false; });
+            system.traverse((node) => { node.visible = node === system; });
             let node = target;
             while (node && node !== system) { node.visible = true; node = node.parent; }
+            target.traverse((node) => { node.visible = true; });
           } else if (system) system.visible = true;
         }
       }
