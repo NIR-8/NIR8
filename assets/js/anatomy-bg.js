@@ -859,7 +859,7 @@
       if (capDetail && !capDetail.querySelector('.model-credit')) {
         const credit = document.createElement('p');
         credit.className = 'model-credit';
-        credit.textContent = '3D anatomy: BodyParts3D © DBCLS (CC BY 4.0), adapted by open-anatomy-3d (CC BY 4.0).';
+        credit.textContent = 'Anatomy: BodyParts3D © The Database Center for Life Science (CC BY 4.0). Modified by open-anatomy-3d (https://github.com/MervinR07/open-anatomy-3d), CC BY 4.0.';
         credit.style.cssText = 'font-size:10px;line-height:1.4;opacity:.72;margin:10px 0 0';
         capDetail.appendChild(credit);
       }
