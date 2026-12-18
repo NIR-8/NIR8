@@ -282,7 +282,7 @@
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, LOW_POWER ? 1.25 : 1.75));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
+    renderer.toneMappingExposure = 1.05;
     webglContainer.appendChild(renderer.domElement);
 
     // CSS2DRenderer for crisp HTML anatomical labels
@@ -297,7 +297,7 @@
 
     const bloomPass = new UnrealBloomPass(
       new THREE.Vector2(window.innerWidth, window.innerHeight),
-      1.05, // strength
+      0.34, // strength
       0.85, // radius
       0.55  // threshold so only emissive organs/nodes glow cleanly
     );
@@ -321,12 +321,12 @@
     });
 
     // Clinical Studio Lighting
-    scene.add(new THREE.AmbientLight(0x7864b8, 1.08));
-    const keyLight = new THREE.DirectionalLight(0xffd1e8, 1.55);
+    scene.add(new THREE.AmbientLight(0x87919b, 1.05));
+    const keyLight = new THREE.DirectionalLight(0xffe8dc, 1.45);
     keyLight.position.set(2.5, 4.5, 3.5);
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0x67e8f9, 1.15);
+    const rimLight = new THREE.DirectionalLight(0x9aafbd, 0.62);
     rimLight.position.set(-3.5, 2.0, -3.0);
     scene.add(rimLight);
 
@@ -546,7 +546,7 @@
 
       // Internal Neural Synaptic Spline Pathways
       const brainSplineMat = new THREE.MeshBasicMaterial({
-        color: 0x7dd3fc,
+        color: 0xead4c9,
         transparent: true,
         opacity: 0.65
       });
