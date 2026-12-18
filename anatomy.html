@@ -21,8 +21,6 @@
     {
       "imports": {
         "three": "/assets/js/three/three.module.min.js",
-        "three/addons/loaders/GLTFLoader.js": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js",
-        "three/addons/libs/meshopt_decoder.module.js": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/meshopt_decoder.module.js",
         "three/addons/": "/assets/js/three/addons/"
       }
     }
@@ -989,7 +987,6 @@
     import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
     import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
     import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-    import { loadNIR8Anatomy } from '/assets/js/anatomy-model.js';
     import { REAL, REAL2 } from '/assets/js/anatomy-data.js';
 
     // =========================================================================
@@ -1815,24 +1812,6 @@
     const simGroup = new THREE.Group();
     masterGroup.add(simGroup);
 
-    // Replace the old stylised proxy geometry with a full, named anatomical
-    // model (organs, vessels, nerves, muscles and skeleton). Keep the old scene
-    // as a fallback until the verified GLB has loaded successfully.
-    let REALISTIC_ANATOMY = null;
-    let REALISTIC_SYSTEMS = {};
-    const LEGACY_ANATOMY_NODES = masterGroup.children.filter((o) => o !== simGroup);
-    loadNIR8Anatomy({ scale: 1.25, y: -0.10 }).then(({ root, systems }) => {
-      REALISTIC_ANATOMY = root;
-      REALISTIC_SYSTEMS = systems;
-      LEGACY_ANATOMY_NODES.forEach((o) => { o.visible = false; });
-      masterGroup.add(root);
-      const credit = document.createElement('div');
-      credit.textContent = '3D anatomy: BodyParts3D © DBCLS (CC BY 4.0), adapted by open-anatomy-3d (CC BY 4.0).';
-      credit.style.cssText = 'position:fixed;left:12px;bottom:8px;z-index:30;max-width:min(560px,70vw);font:10px/1.35 Inter, sans-serif;color:#cbd5e1;background:rgba(4,8,18,.62);padding:5px 8px;border-radius:6px;pointer-events:none';
-      document.body.appendChild(credit);
-      applyIsolation();
-    }).catch((err) => console.warn('Realistic anatomy model could not load; retaining the existing anatomy scene.', err));
-
     let simObjects = {};
 
     function clearSimulation() {
@@ -2598,31 +2577,6 @@
         LAYERS[k].visible = on;
         if (LAYBTN[k]) LAYBTN[k].classList.toggle('active', on);
       });
-      if (REALISTIC_ANATOMY) {
-        const all = !ISO.on;
-        const targetByDrug = {
-          levetiracetam: ['organs', 'brain'], sertraline: ['organs', 'brain'],
-          citalopram: ['organs', 'brain'], guanfacine: ['organs', 'brain'],
-          eltrombopag: ['skeleton', 'pelvis'], rosuvastatin: ['organs', 'liver'],
-          amlodipine: ['organs', 'heart'], perindopril: ['organs', 'heart'],
-          gabapentin: ['nerves', 'spinal_cord'], pregabalin: ['nerves', 'spinal_cord'],
-          valacyclovir: ['nerves', 'spinal_cord']
-        };
-        Object.entries(REALISTIC_SYSTEMS).forEach(([name, group]) => { group.visible = all; });
-        if (!all) {
-          const [systemName, partName] = targetByDrug[MEDICATIONS[activeMedIndex].simType] || [];
-          Object.values(REALISTIC_SYSTEMS).forEach((group) => { group.visible = false; });
-          const system = REALISTIC_SYSTEMS[systemName];
-          const target = REALISTIC_ANATOMY.getObjectByName(partName);
-          if (system && target) {
-            system.visible = true;
-            system.traverse((node) => { node.visible = node === system; });
-            let node = target;
-            while (node && node !== system) { node.visible = true; node = node.parent; }
-            target.traverse((node) => { node.visible = true; });
-          } else if (system) system.visible = true;
-        }
-      }
       if (ISO.on) pinNodes.forEach((p, i) => { const v = i === activeMedIndex; p.core.visible = v; p.hitSphere.visible = v; p.cssObj.visible = v && showPins; });
     }
 
