@@ -1483,13 +1483,12 @@
         geo.computeVertexNormals();
 
         const mat = new THREE.MeshStandardMaterial({
-          color: 0xc98282,
-          emissive: 0x4d2424,
-          emissiveIntensity: 0.10,
-          roughness: 0.35,
-          metalness: 0.1,
-          transparent: true,
-          opacity: 0.62
+          color: 0xb5605c,
+          emissive: 0x000000,
+          emissiveIntensity: 0,
+          roughness: 0.9,
+          metalness: 0,
+          flatShading: true
         });
         const mesh = new THREE.Mesh(geo, mat);
         mesh.position.set(side * 0.068, 0.02, 0);
@@ -1504,11 +1503,12 @@
       // Cerebellum
       const cerebGeo = new THREE.SphereGeometry(0.085, 20, 20);
       const cerebMat = new THREE.MeshStandardMaterial({
-        color: 0xb76f76,
-        emissive: 0x49252a,
-        emissiveIntensity: 0.10,
-        transparent: true,
-        opacity: 0.65
+        color: 0xb5605c,
+        emissive: 0x000000,
+        emissiveIntensity: 0,
+        roughness: 0.9,
+        metalness: 0,
+        flatShading: true
       });
       const cerebellum = new THREE.Mesh(cerebGeo, cerebMat);
       cerebellum.position.set(0, -0.08, -0.09);
