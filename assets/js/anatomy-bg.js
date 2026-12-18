@@ -5,7 +5,6 @@
     import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
     import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
     import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-    import { loadNIR8Anatomy } from './anatomy-model.js';
     import { REAL, REAL2 } from './anatomy-data.js';
 
     // ---- Background-mode shims: the original explorer UI is not used, so every
@@ -322,12 +321,12 @@
     });
 
     // Clinical Studio Lighting
-    scene.add(new THREE.AmbientLight(0x1e3a5f, 0.9));
-    const keyLight = new THREE.DirectionalLight(0x7dd3fc, 1.35);
+    scene.add(new THREE.AmbientLight(0x7864b8, 1.08));
+    const keyLight = new THREE.DirectionalLight(0xffd1e8, 1.55);
     keyLight.position.set(2.5, 4.5, 3.5);
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0x2dd4bf, 0.95);
+    const rimLight = new THREE.DirectionalLight(0x67e8f9, 1.15);
     rimLight.position.set(-3.5, 2.0, -3.0);
     scene.add(rimLight);
 
@@ -339,9 +338,9 @@
     // =========================================================================
     const holoShaderUniforms = {
       uTime: { value: 0 },
-      uBaseColor: { value: new THREE.Color(0x0b2545) },
-      uRimColor: { value: new THREE.Color(0x38bdf8) },
-      uScanColor: { value: new THREE.Color(0x2dd4bf) }
+      uBaseColor: { value: new THREE.Color(0x21134f) },
+      uRimColor: { value: new THREE.Color(0xf0abfc) },
+      uScanColor: { value: new THREE.Color(0x67e8f9) }
     };
 
     const holoFresnelMaterial = new THREE.ShaderMaterial({
@@ -505,9 +504,9 @@
         geo.computeVertexNormals();
 
         const mat = new THREE.MeshStandardMaterial({
-          color: 0x38bdf8,
-          emissive: 0x0284c7,
-          emissiveIntensity: 0.55,
+          color: 0xc084fc,
+          emissive: 0x7e22ce,
+          emissiveIntensity: 0.34,
           roughness: 0.35,
           metalness: 0.1,
           transparent: true,
@@ -526,9 +525,9 @@
       // Cerebellum
       const cerebGeo = new THREE.SphereGeometry(0.085, 20, 20);
       const cerebMat = new THREE.MeshStandardMaterial({
-        color: 0x60a5fa,
-        emissive: 0x1d4ed8,
-        emissiveIntensity: 0.5,
+        color: 0xf0abfc,
+        emissive: 0xa21caf,
+        emissiveIntensity: 0.32,
         transparent: true,
         opacity: 0.65
       });
@@ -638,9 +637,9 @@
       heartGeo.computeVertexNormals();
 
       const heartMat = new THREE.MeshStandardMaterial({
-        color: 0xf43f5e,
-        emissive: 0xe11d48,
-        emissiveIntensity: 0.78,
+        color: 0xfb7185,
+        emissive: 0xbe123c,
+        emissiveIntensity: 0.42,
         roughness: 0.3,
         transparent: true,
         opacity: 0.82
@@ -652,9 +651,9 @@
 
       // Aortic Arch, Descending Aorta, Carotids, & Iliac/Femoral Arteries
       const vesselMat = new THREE.MeshStandardMaterial({
-        color: 0xfb7185,
-        emissive: 0xbe123c,
-        emissiveIntensity: 0.55,
+        color: 0xf973a8,
+        emissive: 0x9d174d,
+        emissiveIntensity: 0.3,
         transparent: true,
         opacity: 0.55
       });
@@ -705,9 +704,9 @@
       liverGeo.computeVertexNormals();
 
       const liverMat = new THREE.MeshStandardMaterial({
-        color: 0x38bdf8,
-        emissive: 0x0369a1,
-        emissiveIntensity: 0.45,
+        color: 0xf59e0b,
+        emissive: 0xb45309,
+        emissiveIntensity: 0.28,
         transparent: true,
         opacity: 0.56
       });
@@ -724,9 +723,9 @@
         opacity: 0.2
       });
       const marrowMat = new THREE.MeshStandardMaterial({
-        color: 0xfbbf24,
-        emissive: 0xd97706,
-        emissiveIntensity: 0.65,
+        color: 0xfde047,
+        emissive: 0xca8a04,
+        emissiveIntensity: 0.38,
         transparent: true,
         opacity: 0.72
       });
@@ -846,24 +845,6 @@
     // =========================================================================
     const simGroup = new THREE.Group();
     masterGroup.add(simGroup);
-
-    let REALISTIC_ANATOMY = null;
-    let REALISTIC_SYSTEMS = {};
-    const LEGACY_ANATOMY_NODES = masterGroup.children.filter((o) => o !== simGroup);
-    loadNIR8Anatomy({ scale: 1.05, y: -0.08 }).then(({ root, systems }) => {
-      REALISTIC_ANATOMY = root;
-      REALISTIC_SYSTEMS = systems;
-      masterGroup.add(root);
-      applyIsolation();
-      LEGACY_ANATOMY_NODES.forEach((o) => { o.visible = false; });
-      if (capDetail && !capDetail.querySelector('.model-credit')) {
-        const credit = document.createElement('p');
-        credit.className = 'model-credit';
-        credit.textContent = 'Anatomy: BodyParts3D © The Database Center for Life Science (CC BY 4.0). Modified by open-anatomy-3d (https://github.com/MervinR07/open-anatomy-3d), CC BY 4.0.';
-        credit.style.cssText = 'font-size:10px;line-height:1.4;opacity:.72;margin:10px 0 0';
-        capDetail.appendChild(credit);
-      }
-    }).catch((err) => console.warn('Realistic calculator anatomy model could not load; retaining the original model.', err));
 
     let simObjects = {};
 
@@ -1590,29 +1571,6 @@
         LAYERS[k].visible = on;
         if (LAYBTN[k]) LAYBTN[k].classList.toggle('active', on);
       });
-      if (REALISTIC_ANATOMY) {
-        const targetByDrug = {
-          levetiracetam: ['organs', 'brain'], sertraline: ['organs', 'brain'],
-          citalopram: ['organs', 'brain'], guanfacine: ['organs', 'brain'],
-          eltrombopag: ['skeleton', 'pelvis'], rosuvastatin: ['organs', 'liver'],
-          amlodipine: ['organs', 'heart'], perindopril: ['organs', 'heart'],
-          gabapentin: ['nerves', 'spinal_cord'], pregabalin: ['nerves', 'spinal_cord'],
-          valacyclovir: ['nerves', 'spinal_cord']
-        };
-        Object.values(REALISTIC_SYSTEMS).forEach((group) => { group.visible = !ISO.on; });
-        if (ISO.on) {
-          const [systemName, partName] = targetByDrug[MEDICATIONS[activeMedIndex].simType] || [];
-          const system = REALISTIC_SYSTEMS[systemName];
-          const target = REALISTIC_ANATOMY.getObjectByName(partName);
-          if (system && target) {
-            system.visible = true;
-            system.traverse((node) => { node.visible = node === system; });
-            let node = target;
-            while (node && node !== system) { node.visible = true; node = node.parent; }
-            target.traverse((node) => { node.visible = true; });
-          } else if (system) system.visible = true;
-        }
-      }
       if (ISO.on) pinNodes.forEach((p, i) => { const v = i === activeMedIndex; p.core.visible = false; p.hitSphere.visible = false; p.cssObj.visible = false; targetRing.visible = false; });
     }
 

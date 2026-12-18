@@ -21,8 +21,7 @@
     {
       "imports": {
         "three": "/assets/js/three/three.module.min.js",
-        "three/addons/": "/assets/js/three/addons/",
-        "three/addons/loaders/GLTFLoader.js": "/assets/js/three/addons/loaders/GLTFLoader.js"
+        "three/addons/": "/assets/js/three/addons/"
       }
     }
   </script>
@@ -846,6 +845,7 @@
     .explorer-sidebar { max-height: min(60vh, calc(100vh - 110px)); height: auto; }
     @media (min-width: 921px) { .inspector-sheet { max-width: 360px; } }
 </style>
+  <link rel="stylesheet" href="/assets/css/vibrant-clinical.css?v=20261215">
 </head>
 <body class="overview">
 
@@ -988,7 +988,6 @@
     import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
     import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
     import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-    import { loadNIR8Anatomy } from '/assets/js/anatomy-model.js';
     import { REAL, REAL2 } from '/assets/js/anatomy-data.js';
 
     // =========================================================================
@@ -1263,7 +1262,7 @@
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
+    renderer.toneMappingExposure = 1.05;
     webglContainer.appendChild(renderer.domElement);
 
     // CSS2DRenderer for crisp HTML anatomical labels
@@ -1278,9 +1277,9 @@
 
     const bloomPass = new UnrealBloomPass(
       new THREE.Vector2(window.innerWidth, window.innerHeight),
-      0.62, // strength
-      0.55, // radius
-      0.72  // threshold so only emissive organs/nodes glow cleanly
+      0.34, // restrained bloom keeps real tissue surfaces readable
+      0.38, // tighter halo around highlighted structures
+      0.88  // only the brightest highlights should bloom
     );
     composer.addPass(bloomPass);
 
@@ -1299,13 +1298,14 @@
       camAnim.active = false;
     });
 
-    // Clinical Studio Lighting
-    scene.add(new THREE.AmbientLight(0x1e3a5f, 0.9));
-    const keyLight = new THREE.DirectionalLight(0x7dd3fc, 1.35);
+    // Neutral clinical studio lighting: natural tissue colors, soft highlights,
+    // and enough rim separation to keep the translucent body readable.
+    scene.add(new THREE.AmbientLight(0x87919b, 1.05));
+    const keyLight = new THREE.DirectionalLight(0xffe8dc, 1.45);
     keyLight.position.set(2.5, 4.5, 3.5);
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0x2dd4bf, 0.95);
+    const rimLight = new THREE.DirectionalLight(0x9aafbd, 0.62);
     rimLight.position.set(-3.5, 2.0, -3.0);
     scene.add(rimLight);
 
@@ -1483,9 +1483,9 @@
         geo.computeVertexNormals();
 
         const mat = new THREE.MeshStandardMaterial({
-          color: 0x38bdf8,
-          emissive: 0x0284c7,
-          emissiveIntensity: 0.55,
+          color: 0xc98282,
+          emissive: 0x4d2424,
+          emissiveIntensity: 0.10,
           roughness: 0.35,
           metalness: 0.1,
           transparent: true,
@@ -1504,9 +1504,9 @@
       // Cerebellum
       const cerebGeo = new THREE.SphereGeometry(0.085, 20, 20);
       const cerebMat = new THREE.MeshStandardMaterial({
-        color: 0x60a5fa,
-        emissive: 0x1d4ed8,
-        emissiveIntensity: 0.5,
+        color: 0xb76f76,
+        emissive: 0x49252a,
+        emissiveIntensity: 0.10,
         transparent: true,
         opacity: 0.65
       });
@@ -1524,7 +1524,7 @@
 
       // Internal Neural Synaptic Spline Pathways
       const brainSplineMat = new THREE.MeshBasicMaterial({
-        color: 0x7dd3fc,
+        color: 0xead4c9,
         transparent: true,
         opacity: 0.65
       });
@@ -1565,7 +1565,7 @@
         new THREE.Vector3(0, 0.44, -0.07)
       ]);
       const spinalMat = new THREE.MeshBasicMaterial({
-        color: 0xa78bfa,
+        color: 0xf0c674,
         transparent: true,
         opacity: 0.72
       });
@@ -1683,8 +1683,8 @@
       liverGeo.computeVertexNormals();
 
       const liverMat = new THREE.MeshStandardMaterial({
-        color: 0x38bdf8,
-        emissive: 0x0369a1,
+        color: 0xd97706,
+        emissive: 0x8a4b16,
         emissiveIntensity: 0.45,
         transparent: true,
         opacity: 0.56
@@ -1697,7 +1697,7 @@
       // --- E. FEMUR & PELVIS BONE MARROW CORE (Eltrombopag Platelet Production) ---
       const boneGroup = new THREE.Group();
       const boneShellMat = new THREE.MeshBasicMaterial({
-        color: 0x94a3b8,
+        color: 0xe8dfc8,
         transparent: true,
         opacity: 0.2
       });
@@ -1768,18 +1768,41 @@
           const m = new THREE.Mesh(g, mat); m.position.copy(c); grp.add(m); return m;
         };
         const old = { brain: anatomy.brainGroup, heart: anatomy.heart, liver: anatomy.liver, cord: anatomy.spinalCord };
-        const mats = { brain: anatomy.leftHemi.material, heart: anatomy.heart.material, liver: anatomy.liver.material, cord: anatomy.spinalCord.material, marrow: anatomy.marrowCore.material };
+        // Natural, non-emissive tissue materials for the embedded anatomical meshes.
+        // The holographic body remains a navigation silhouette; organs use subdued
+        // clinical colors and rough surfaces so their actual geometry stays legible.
+        // Saturated, organ-specific colours improve 3D model readability without
+        // changing the approved dark navy page background or its surrounding UI.
+        const tissue = (color, roughness = 0.82) => new THREE.MeshStandardMaterial({
+          color, emissive: color, emissiveIntensity: 0.08,
+          roughness, metalness: 0.0, side: THREE.DoubleSide
+        });
+        const mats = {
+          brain: tissue(0xc98282, 0.88),
+          heart: tissue(0xf04452, 0.72),
+          liver: tissue(0xd97706, 0.86),
+          cord: tissue(0xf0c674, 0.9),
+          marrow: tissue(0xe87937, 0.84)
+        };
         Object.values(old).forEach((o) => { o.visible = false; });
         anatomy.leftHemi = mk('brain', mats.brain);
         anatomy.heart = mk('heart', mats.heart);
         anatomy.liver = mk('liver', mats.liver);
         anatomy.spinalCord = mk('spine', mats.cord);
         const pelvisMesh = mk('pelvis', mats.marrow);
-        mk('vessels', new THREE.MeshBasicMaterial({ color: 0xfb7185, transparent: true, opacity: 0.2, depthWrite: false }));
+        mk('vessels', new THREE.MeshStandardMaterial({
+          color: 0xf04d68, emissive: 0xf04d68, emissiveIntensity: 0.08,
+          roughness: 0.78, metalness: 0.0,
+          transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide
+        }));
         const lay = {};
-        const L = (k, col, op) => mk(k, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, depthWrite: false }), REAL2);
-        lay.bones = L('bones', 0xcbd5e1, 0.22); lay.lungs = L('lungs', 0x60a5fa, 0.16);
-        lay.kidneys = L('kidneys', 0xf59e0b, 0.35); lay.gut = L('gut', 0xfda4af, 0.14);
+        const L = (k, col, op) => mk(k, new THREE.MeshStandardMaterial({
+          color: col, emissive: col, emissiveIntensity: 0.07,
+          roughness: 0.88, metalness: 0.0,
+          transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide
+        }), REAL2);
+        lay.bones = L('bones', 0xe8dfc8, 0.62); lay.lungs = L('lungs', 0x5bbcff, 0.32);
+        lay.kidneys = L('kidneys', 0xb18cff, 0.5); lay.gut = L('gut', 0x32d6b0, 0.3);
         lay.vessels = grp.children[grp.children.length - 5];
         ['kidneys', 'gut', 'vessels'].forEach((k) => { lay[k].visible = false; });
         masterGroup.add(grp);
@@ -1813,21 +1836,6 @@
     // =========================================================================
     const simGroup = new THREE.Group();
     masterGroup.add(simGroup);
-
-    let REALISTIC_ANATOMY = null;
-    let REALISTIC_SYSTEMS = {};
-    const LEGACY_ANATOMY_NODES = masterGroup.children.filter((o) => o !== simGroup);
-    loadNIR8Anatomy({ scale: 1.25, y: -0.10 }).then(({ root, systems }) => {
-      REALISTIC_ANATOMY = root;
-      REALISTIC_SYSTEMS = systems;
-      masterGroup.add(root);
-      applyIsolation();
-      LEGACY_ANATOMY_NODES.forEach((o) => { o.visible = false; });
-      const credit = document.createElement('div');
-      credit.textContent = 'Anatomy: BodyParts3D © The Database Center for Life Science (CC BY 4.0). Modified by open-anatomy-3d (https://github.com/MervinR07/open-anatomy-3d), CC BY 4.0.';
-      credit.style.cssText = 'position:fixed;left:12px;bottom:8px;z-index:30;max-width:min(560px,70vw);font:10px/1.35 Inter, sans-serif;color:#cbd5e1;background:rgba(4,8,18,.62);padding:5px 8px;border-radius:6px;pointer-events:none';
-      document.body.appendChild(credit);
-    }).catch((err) => console.warn('Realistic anatomy model could not load; retaining the original anatomy scene.', err));
 
     let simObjects = {};
 
@@ -2594,29 +2602,6 @@
         LAYERS[k].visible = on;
         if (LAYBTN[k]) LAYBTN[k].classList.toggle('active', on);
       });
-      if (REALISTIC_ANATOMY) {
-        const targetByDrug = {
-          levetiracetam: ['organs', 'brain'], sertraline: ['organs', 'brain'],
-          citalopram: ['organs', 'brain'], guanfacine: ['organs', 'brain'],
-          eltrombopag: ['skeleton', 'pelvis'], rosuvastatin: ['organs', 'liver'],
-          amlodipine: ['organs', 'heart'], perindopril: ['organs', 'heart'],
-          gabapentin: ['nerves', 'spinal_cord'], pregabalin: ['nerves', 'spinal_cord'],
-          valacyclovir: ['nerves', 'spinal_cord']
-        };
-        Object.values(REALISTIC_SYSTEMS).forEach((group) => { group.visible = !ISO.on; });
-        if (ISO.on) {
-          const [systemName, partName] = targetByDrug[MEDICATIONS[activeMedIndex].simType] || [];
-          const system = REALISTIC_SYSTEMS[systemName];
-          const target = REALISTIC_ANATOMY.getObjectByName(partName);
-          if (system && target) {
-            system.visible = true;
-            system.traverse((node) => { node.visible = node === system; });
-            let node = target;
-            while (node && node !== system) { node.visible = true; node = node.parent; }
-            target.traverse((node) => { node.visible = true; });
-          } else if (system) system.visible = true;
-        }
-      }
       if (ISO.on) pinNodes.forEach((p, i) => { const v = i === activeMedIndex; p.core.visible = v; p.hitSphere.visible = v; p.cssObj.visible = v && showPins; });
     }
 
