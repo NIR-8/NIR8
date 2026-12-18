@@ -504,14 +504,14 @@
         geo.computeVertexNormals();
 
         const mat = new THREE.MeshStandardMaterial({
-          // Match the natural clinical brain palette used on the Anatomy page.
-          color: 0xc98282,
+          // Natural salmon-pink cortex inspired by the supplied anatomical reference.
+          color: 0xd98f88,
           emissive: 0x4d2424,
-          emissiveIntensity: 0.10,
-          roughness: 0.35,
-          metalness: 0.1,
-          transparent: true,
-          opacity: 0.62
+          emissiveIntensity: 0.045,
+          roughness: 0.78,
+          metalness: 0.0,
+          transparent: false,
+          opacity: 1.0
         });
         const mesh = new THREE.Mesh(geo, mat);
         mesh.position.set(side * 0.068, 0.02, 0);
@@ -526,20 +526,23 @@
       // Cerebellum
       const cerebGeo = new THREE.SphereGeometry(0.085, 20, 20);
       const cerebMat = new THREE.MeshStandardMaterial({
-        color: 0xb76f76,
+        color: 0x9f5e57,
         emissive: 0x49252a,
-        emissiveIntensity: 0.10,
-        transparent: true,
-        opacity: 0.65
+        emissiveIntensity: 0.045,
+        roughness: 0.82,
+        metalness: 0.0,
+        transparent: false,
+        opacity: 1.0
       });
       const cerebellum = new THREE.Mesh(cerebGeo, cerebMat);
       cerebellum.position.set(0, -0.08, -0.09);
       cerebellum.scale.set(1.25, 0.7, 0.85);
       brainGroup.add(cerebellum);
 
-      // Brainstem
+      // Brainstem: a separate warm tissue tone, distinct from the cerebellum.
       const stemGeo = new THREE.CylinderGeometry(0.028, 0.022, 0.16, 14);
-      const stem = new THREE.Mesh(stemGeo, cerebMat);
+      const stemMat = new THREE.MeshStandardMaterial({ color: 0xc47a70, roughness: 0.82, metalness: 0.0 });
+      const stem = new THREE.Mesh(stemGeo, stemMat);
       stem.position.set(0, -0.14, -0.04);
       stem.rotation.x = 0.2;
       brainGroup.add(stem);
