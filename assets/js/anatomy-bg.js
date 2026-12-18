@@ -5,6 +5,7 @@
     import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
     import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
     import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+    import { loadNIR8Anatomy } from './anatomy-model.js';
     import { REAL, REAL2 } from './anatomy-data.js';
 
     // ---- Background-mode shims: the original explorer UI is not used, so every
@@ -846,6 +847,24 @@
     const simGroup = new THREE.Group();
     masterGroup.add(simGroup);
 
+    let REALISTIC_ANATOMY = null;
+    let REALISTIC_SYSTEMS = {};
+    const LEGACY_ANATOMY_NODES = masterGroup.children.filter((o) => o !== simGroup);
+    loadNIR8Anatomy({ scale: 1.05, y: -0.08 }).then(({ root, systems }) => {
+      REALISTIC_ANATOMY = root;
+      REALISTIC_SYSTEMS = systems;
+      LEGACY_ANATOMY_NODES.forEach((o) => { o.visible = false; });
+      masterGroup.add(root);
+      if (capDetail && !capDetail.querySelector('.model-credit')) {
+        const credit = document.createElement('p');
+        credit.className = 'model-credit';
+        credit.textContent = '3D anatomy: BodyParts3D © DBCLS (CC BY 4.0), adapted by open-anatomy-3d (CC BY 4.0).';
+        credit.style.cssText = 'font-size:10px;line-height:1.4;opacity:.72;margin:10px 0 0';
+        capDetail.appendChild(credit);
+      }
+      applyIsolation();
+    }).catch((err) => console.warn('Realistic calculator anatomy model could not load; retaining the existing model.', err));
+
     let simObjects = {};
 
     function clearSimulation() {
@@ -1571,6 +1590,30 @@
         LAYERS[k].visible = on;
         if (LAYBTN[k]) LAYBTN[k].classList.toggle('active', on);
       });
+      if (REALISTIC_ANATOMY) {
+        const targetByDrug = {
+          levetiracetam: ['organs', 'brain'], sertraline: ['organs', 'brain'],
+          citalopram: ['organs', 'brain'], guanfacine: ['organs', 'brain'],
+          eltrombopag: ['skeleton', 'pelvis'], rosuvastatin: ['organs', 'liver'],
+          amlodipine: ['organs', 'heart'], perindopril: ['organs', 'heart'],
+          gabapentin: ['nerves', 'spinal_cord'], pregabalin: ['nerves', 'spinal_cord'],
+          valacyclovir: ['nerves', 'spinal_cord']
+        };
+        Object.values(REALISTIC_SYSTEMS).forEach((group) => { group.visible = false; });
+        if (!ISO.on) {
+          Object.values(REALISTIC_SYSTEMS).forEach((group) => { group.visible = true; });
+        } else {
+          const [systemName, partName] = targetByDrug[MEDICATIONS[activeMedIndex].simType] || [];
+          const system = REALISTIC_SYSTEMS[systemName];
+          const target = REALISTIC_ANATOMY.getObjectByName(partName);
+          if (system && target) {
+            system.visible = true;
+            system.traverse((node) => { if (node !== system) node.visible = false; });
+            let node = target;
+            while (node && node !== system) { node.visible = true; node = node.parent; }
+          } else if (system) system.visible = true;
+        }
+      }
       if (ISO.on) pinNodes.forEach((p, i) => { const v = i === activeMedIndex; p.core.visible = false; p.hitSphere.visible = false; p.cssObj.visible = false; targetRing.visible = false; });
     }
 
