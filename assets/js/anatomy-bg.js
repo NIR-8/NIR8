@@ -790,18 +790,40 @@
           const m = new THREE.Mesh(g, mat); m.position.copy(c); grp.add(m); return m;
         };
         const old = { brain: anatomy.brainGroup, heart: anatomy.heart, liver: anatomy.liver, cord: anatomy.spinalCord };
-        const mats = { brain: anatomy.leftHemi.material, heart: anatomy.heart.material, liver: anatomy.liver.material, cord: anatomy.spinalCord.material, marrow: anatomy.marrowCore.material };
+        // Match the opaque, matte clinical tissue palette used by anatomy.html.
+        // The calculator background previously reused translucent/glossy procedural
+        // materials, making the same brain mesh look washed out and unlike Anatomy.
+        const tissue = (color, roughness = 0.88) => new THREE.MeshStandardMaterial({
+          color, emissive: color, emissiveIntensity: 0.08,
+          roughness, metalness: 0.0, side: THREE.DoubleSide
+        });
+        const mats = {
+          brain: tissue(0xc98282, 0.88),
+          heart: tissue(0xa8323e, 0.78),
+          liver: tissue(0x783b32, 0.88),
+          cord: tissue(0xe6d5a8, 0.9),
+          marrow: tissue(0x9d5148, 0.88),
+          pelvis: tissue(0xe8dfc8, 0.9)
+        };
         Object.values(old).forEach((o) => { o.visible = false; });
         anatomy.leftHemi = mk('brain', mats.brain);
         anatomy.heart = mk('heart', mats.heart);
         anatomy.liver = mk('liver', mats.liver);
         anatomy.spinalCord = mk('spine', mats.cord);
-        const pelvisMesh = mk('pelvis', mats.marrow);
-        mk('vessels', new THREE.MeshBasicMaterial({ color: 0xfb7185, transparent: true, opacity: 0.2, depthWrite: false }));
+        const pelvisMesh = mk('pelvis', mats.pelvis);
+        mk('vessels', new THREE.MeshStandardMaterial({
+          color: 0xb83242, emissive: 0x641b28, emissiveIntensity: 0.035,
+          roughness: 0.78, metalness: 0.0,
+          transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide
+        }));
         const lay = {};
-        const L = (k, col, op) => mk(k, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, depthWrite: false }), REAL2);
-        lay.bones = L('bones', 0xcbd5e1, 0.22); lay.lungs = L('lungs', 0x60a5fa, 0.16);
-        lay.kidneys = L('kidneys', 0xf59e0b, 0.35); lay.gut = L('gut', 0xfda4af, 0.14);
+        const L = (k, col, op) => mk(k, new THREE.MeshStandardMaterial({
+          color: col, emissive: col, emissiveIntensity: 0.07,
+          roughness: 0.88, metalness: 0.0,
+          transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide
+        }), REAL2);
+        lay.bones = L('bones', 0xe8dfc8, 0.62); lay.lungs = L('lungs', 0xd99a9a, 0.46);
+        lay.kidneys = L('kidneys', 0x85443d, 0.5); lay.gut = L('gut', 0xd98f91, 0.42);
         lay.vessels = grp.children[grp.children.length - 5];
         ['kidneys', 'gut', 'vessels'].forEach((k) => { lay[k].visible = false; });
         const tb = $('btn-pins').parentElement;
