@@ -1941,6 +1941,17 @@ const NIR8Backend={
         h('label', { class: 'field' }, 'Custom reply for callers (used by the buttons above)', reply),
         h('div', { class: 'row gap wrap', style: 'margin-top:6px' }, presets.map((p) => h('button', { class: 'btn tiny ghost', type: 'button', onclick: () => { reply.value = p; } }, p.split('.')[0])))),
       h('div', { class: 'card' },
+        h('b', {}, 'CallPilot shift switch'),
+        h('p', { class: 'muted small' }, 'Switch the active call-handling schedule on your phone. The schedule’s saved days and times are unchanged.'),
+        h('select', { class: 'sel', style: 'max-width:260px;margin-top:10px', disabled: !CL.st || CL.st.off, onchange: (e) => {
+          const i = Number(e.target.value);
+          const name = ['No schedule', 'Sleeping', 'Shift A', 'Shift B', 'Shift C', 'Custom'][i] || 'schedule';
+          clSend({ c: 'schedule', i }, 'Sent: switch to ' + name + '.');
+        } },
+          [[0, 'No schedule'], [1, 'Sleeping'], [2, 'Shift A'], [3, 'Shift B'], [4, 'Shift C'], [5, 'Custom']].map(([v, label]) =>
+            h('option', Object.assign({ value: String(v) }, Number(CL.st?.sch || 0) === v ? { selected: '' } : {}), label))),
+        h('p', { class: 'muted small', style: 'margin-top:8px' }, CL.st ? (CL.st.off ? 'Phone is offline; turn it back on from the phone before sending a shift.' : 'Current phone schedule: ' + (['No schedule', 'Sleeping', 'Shift A', 'Shift B', 'Shift C', 'Custom'][CL.st.sch || 0] || 'Unknown')) : 'Waiting for the phone to report its current schedule.')),
+      h('div', { class: 'card' },
         h('b', {}, 'Phone controls'),
         h('div', { class: 'muted small' }, 'Ringer mode. Silent needs Do Not Disturb access for Pickup on the phone, otherwise the phone uses vibrate.'),
         h('div', { class: 'row gap wrap mt' },
