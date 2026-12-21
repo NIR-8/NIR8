@@ -1163,6 +1163,10 @@ window.login=async()=>{
 };
 
 // ── LOGOUT ────────────────────────────────────────────────
+// Lock immediately when the document is being closed or navigated away.
+// pagehide is preferred to beforeunload for mobile browsers and BFCache compatibility.
+window.addEventListener('pagehide',()=>{try{window.logout();}catch(e){U=null;KEY=null;stopLock();clLock();}}, {capture:true});
+
 window.logout=()=>{
   if(unsub){unsub();unsub=null;} stopLock(); clLock();
   if(window.__clipT){ clearTimeout(window.__clipT); navigator.clipboard.writeText('').catch(()=>{}); window.__clipT=null; }
