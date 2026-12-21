@@ -85,11 +85,9 @@ body{background:var(--bg);color:var(--text);font-family:var(--mono);-webkit-font
 /* ══ ANIMATIONS ══ */
 @keyframes glow{0%,100%{box-shadow:0 0 6px var(--accent)}50%{box-shadow:0 0 22px var(--accent),0 0 44px var(--aglow)}}
 @keyframes heartbeat{
-  0%{transform:scale(1);box-shadow:0 0 6px var(--accent)}
-  14%{transform:scale(1.5);box-shadow:0 0 22px var(--accent),0 0 44px var(--aglow)}
-  28%{transform:scale(1);box-shadow:0 0 6px var(--accent)}
-  42%{transform:scale(1.35);box-shadow:0 0 18px var(--accent),0 0 36px var(--aglow)}
-  56%,100%{transform:scale(1);box-shadow:0 0 6px var(--accent)}
+  0%,100%{transform:scale(1);box-shadow:0 0 6px var(--accent)}
+  15%{transform:scale(1.4);box-shadow:0 0 18px var(--accent),0 0 34px var(--aglow)}
+  30%{transform:scale(1);box-shadow:0 0 6px var(--accent)}
 }
 @keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
@@ -229,8 +227,9 @@ select.sel option{background:#0e0e1c}
 }
 .tb-logo{font-family:var(--sans);font-weight:800;font-size:11px;letter-spacing:.34em;color:var(--accent);text-transform:uppercase;display:flex;align-items:center;gap:9px}
 .tb-r{display:flex;align-items:center;gap:6px}
-.pill{display:flex;align-items:center;gap:5px;font-size:10px;color:var(--muted);padding:3px 9px;border:1px solid var(--b);border-radius:20px;background:rgba(255,255,255,.03)}
-.sdot{width:6px;height:6px;border-radius:50%;background:var(--accent);flex-shrink:0;transition:background .3s;animation:heartbeat .833s ease-in-out infinite}
+.pill{display:flex;align-items:center;gap:5px;font-size:10px;color:var(--muted);padding:3px 9px;border:1px solid var(--b);border-radius:20px;background:rgba(255,255,255,.03);cursor:pointer;transition:border-color .2s,color .2s}
+.pill:hover,.pill:focus-visible{border-color:var(--accent);color:var(--text);outline:none}
+.sdot{width:6px;height:6px;border-radius:50%;background:var(--accent);flex-shrink:0;transition:background .3s;animation:heartbeat .8333s ease-in-out infinite}
 .sdot.sy{background:var(--warn);animation:none}.sdot.er{background:var(--danger);animation:none}
 .ltimer{font-size:10px;color:var(--muted);padding:3px 9px;border:1px solid var(--b);border-radius:20px;background:rgba(255,255,255,.03);white-space:nowrap;transition:color .25s,border-color .25s}
 .ltimer.warn{color:var(--warn);border-color:rgba(255,211,42,.28)}
@@ -598,7 +597,7 @@ select.sel option{background:#0e0e1c}
   <div class="topbar">
     <div class="tb-logo"><span class="ldot"></span>VAULT</div>
     <div class="tb-r">
-      <div class="pill"><span class="sdot" id="sdot"></span><span id="slbl">synced</span></div>
+      <div class="pill" id="syncPill" role="button" tabindex="0" aria-label="Show sync indicator information" title="Tap for sync information" onclick="showSyncNote()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showSyncNote()}"><span class="sdot" id="sdot"></span><span id="slbl">synced</span></div>
       <div class="ltimer" id="ltimer">🔒 1:12</div>
       <button class="ib" id="themeBtn" onclick="toggleTheme()" title="Toggle dark / light mode">🌙</button>
       <button class="ib" id="callsBtn" onclick="openCalls()" title="Pickup calls and phone controls" style="display:none">☎</button>
@@ -965,14 +964,22 @@ document.addEventListener('scroll',closeEMenus,true);
 window.addEventListener('resize',closeEMenus);
 
 // ── SYNC INDICATOR ───────────────────────────────────────
+let currentSyncState='synced',syncNoteTimer=null;
 function sync(state){
+  currentSyncState=state;
   const d=$('sdot'),l=$('slbl'); if(!d)return;
   d.className='sdot'+(state==='syncing'?' sy':state==='error'?' er':'');
-  l.textContent=state;
+  if(!syncNoteTimer)l.textContent=state;
+}
+function showSyncNote(){
+  const l=$('slbl'); if(!l)return;
+  clearTimeout(syncNoteTimer);
+  l.textContent='A gentle pulse shows Vault’s sync status.';
+  syncNoteTimer=setTimeout(()=>{syncNoteTimer=null;l.textContent=currentSyncState;},4200);
 }
 
 // ── AUTO-LOCK ────────────────────────────────────────────
-const LOCK_S=300; let lockLeft=LOCK_S, lockIv=null;
+const LOCK_S=72; let lockLeft=LOCK_S, lockIv=null;
 function resetIdle(){ lockLeft=LOCK_S; }
 function startLock(){
   stopLock(); lockLeft=LOCK_S;
