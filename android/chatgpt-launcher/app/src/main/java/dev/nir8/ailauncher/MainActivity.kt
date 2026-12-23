@@ -1,5 +1,6 @@
 package dev.nir8.ailauncher
 
+import android.content.Context
 import android.content.Intent
 import android.content.pm.ResolveInfo
 import android.net.Uri
@@ -26,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -104,7 +106,7 @@ private fun LauncherScreen() {
                     lineHeight = 32.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(28.dp))
                 Surface(
-                    modifier = Modifier.fillMaxWidth().height(58.dp).clickable { openChatGPT() },
+                    modifier = Modifier.fillMaxWidth().height(58.dp).clickable { openChatGPT(context) },
                     shape = RoundedCornerShape(30.dp),
                     color = Color(0xFF18283B),
                     border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x6657E6F5))
@@ -183,19 +185,10 @@ private fun AppTile(info: ResolveInfo) {
         if (launch != null) context.startActivity(launch)
     }.padding(8.dp)) {
         val icon = info.loadIcon(context.packageManager)
-        androidx.compose.foundation.Image(
-            painter = androidx.compose.ui.graphics.painter.BitmapPainter(
-                android.graphics.drawable.BitmapDrawable(context.resources,
-                    android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888))
-                    .bitmap
-            ),
-            contentDescription = null,
-            modifier = Modifier.size(1.dp)
-        )
         Surface(shape = RoundedCornerShape(14.dp), color = Panel, modifier = Modifier.size(52.dp)) {
             Box(contentAlignment = Alignment.Center) {
                 androidx.compose.foundation.Image(
-                    painter = androidx.compose.ui.graphics.painter.PainterResourcePlaceholder(icon),
+                    painter = drawablePainter(icon),
                     contentDescription = info.loadLabel(context.packageManager).toString()
                 )
             }
@@ -215,7 +208,7 @@ private fun openChatGPT() {
 }
 
 @Composable
-private fun androidx.compose.ui.graphics.painter.PainterResourcePlaceholder(drawable: android.graphics.drawable.Drawable): androidx.compose.ui.graphics.painter.Painter {
+private fun drawablePainter(drawable: android.graphics.drawable.Drawable): androidx.compose.ui.graphics.painter.Painter {
     return remember(drawable) {
         val bitmap = android.graphics.Bitmap.createBitmap(
             drawable.intrinsicWidth.coerceAtLeast(1), drawable.intrinsicHeight.coerceAtLeast(1),
