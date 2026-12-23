@@ -6,6 +6,8 @@ A native Android home-screen replacement with a futuristic, low-distraction inte
 Early development scaffold. The launcher activity, home screen, app drawer, and ChatGPT handoff are in place. This is not yet a signed release APK.
 
 ## Build
+The project is built by the repository-level workflow at `.github/workflows/android-chatgpt-launcher.yml`.
+
 Open this project in Android Studio with JDK 17 and Android SDK 35, then run:
 ```bash
 ./gradlew assembleDebug
