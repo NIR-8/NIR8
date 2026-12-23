@@ -134,8 +134,8 @@ private fun LauncherScreen() {
                 } else {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                         QuickAction("Apps", Icons.Default.Apps) { showApps = true }
-                        QuickAction("ChatGPT", Icons.Default.Chat) { openChatGPT() }
-                        QuickAction("Search", Icons.Default.Search) { openChatGPT() }
+                        QuickAction("ChatGPT", Icons.Default.Chat) { openChatGPT(context) }
+                        QuickAction("Search", Icons.Default.Search) { openChatGPT(context) }
                     }
                 }
                 Spacer(Modifier.weight(1f))
@@ -200,7 +200,7 @@ private fun AppTile(info: ResolveInfo) {
 }
 
 @Composable
-private fun openChatGPT() {
+private fun openChatGPT(context: Context) {
     val context = LocalContext.current
     val launch = context.packageManager.getLaunchIntentForPackage("com.openai.chatgpt")
     if (launch != null) context.startActivity(launch)
