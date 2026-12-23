@@ -95,6 +95,7 @@ class MainActivity : Activity(), LocationListener {
         status = addText("Checking device protection…", 16f, true)
         distanceText = addText("Run distance: 0 / 1,000 m", 15f, false)
 
+        addButton("Open installed apps (normal mode)") { openNormalApps() }
         addButton("1. Choose your UPI app") { chooseUpiApp() }
         addButton("2. Grant app-usage access") {
             startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
@@ -148,6 +149,29 @@ class MainActivity : Activity(), LocationListener {
             else -> "PROTECTION READY · UPI: ${appLabel(upi)}"
         }
         distanceText.text = "Run distance: ${distanceMeters.roundToInt()} / 1,000 m"
+    }
+
+
+    private fun openNormalApps() {
+        if (prefs.getBoolean("strict", false)) {
+            Toast.makeText(this, "Other apps return after the 1 km unlock or emergency recovery.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val apps = packageManager.queryIntentActivities(intent, PackageManager.MATCH_ALL)
+            .filter { it.activityInfo.packageName != packageName }
+            .distinctBy { it.activityInfo.packageName }
+            .sortedBy { it.loadLabel(packageManager).toString().lowercase(Locale.getDefault()) }
+        if (apps.isEmpty()) return
+        val labels = apps.map { it.loadLabel(packageManager).toString() }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Installed apps")
+            .setItems(labels) { _, which ->
+                val pkg = apps[which].activityInfo.packageName
+                packageManager.getLaunchIntentForPackage(pkg)?.let { startActivity(it) }
+            }
+            .setNegativeButton("Close", null)
+            .show()
     }
 
     private fun chooseUpiApp() {
