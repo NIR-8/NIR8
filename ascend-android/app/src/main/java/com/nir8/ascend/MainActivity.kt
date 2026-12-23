@@ -2,6 +2,7 @@ package com.nir8.ascend
 
 import android.Manifest
 import android.app.Activity
+import android.app.AppOpsManager
 import android.app.AlertDialog
 import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
@@ -14,6 +15,7 @@ import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Bundle
 import android.os.Looper
+import android.os.Process
 import android.provider.Settings
 import android.app.usage.UsageStatsManager
 import android.graphics.Typeface
@@ -47,6 +49,10 @@ class MainActivity : Activity(), LocationListener {
         locationManager = getSystemService(LOCATION_SERVICE) as LocationManager
         buildUi()
         handleIntent(intent)
+        if (dpm.isDeviceOwnerApp(packageName) && prefs.getString("upi_package", null) != null && hasUsageAccess()) {
+            startMonitoring()
+            if (prefs.getBoolean("strict", false)) activateStrictMode()
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -195,9 +201,9 @@ class MainActivity : Activity(), LocationListener {
     }
 
     private fun hasUsageAccess(): Boolean {
-        val usm = getSystemService(USAGE_STATS_SERVICE) as UsageStatsManager
-        val now = System.currentTimeMillis()
-        return usm.queryEvents(now - 60_000, now) != null
+        val appOps = getSystemService(APP_OPS_SERVICE) as AppOpsManager
+        val mode = appOps.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), packageName)
+        return mode == AppOpsManager.MODE_ALLOWED
     }
 
     private fun requireOwner(): Boolean {
@@ -217,7 +223,7 @@ class MainActivity : Activity(), LocationListener {
         val dial = packageManager.resolveActivity(Intent(Intent.ACTION_DIAL), PackageManager.MATCH_DEFAULT_ONLY)
             ?.activityInfo?.packageName
         if (dial != null) allowed.add(dial)
-        listOf("com.android.phone", "com.android.server.telecom", "com.android.systemui").forEach {
+        listOf("com.android.phone", "com.android.server.telecom", "com.android.systemui", "com.android.incallui", "com.google.android.dialer", "com.android.dialer").forEach {
             try { packageManager.getPackageInfo(it, 0); allowed.add(it) } catch (_: Exception) {}
         }
         return allowed.toTypedArray()
@@ -330,6 +336,11 @@ class MainActivity : Activity(), LocationListener {
     private fun appLabel(pkg: String): String = try {
         packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
     } catch (_: Exception) { pkg }
+
+    override fun onProviderEnabled(provider: String) {}
+    override fun onProviderDisabled(provider: String) {}
+    @Suppress("OVERRIDE_DEPRECATION")
+    override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
 
     override fun onPause() { super.onPause() }
     override fun onDestroy() {
