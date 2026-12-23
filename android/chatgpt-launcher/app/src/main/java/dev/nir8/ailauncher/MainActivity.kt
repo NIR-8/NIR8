@@ -199,9 +199,7 @@ private fun AppTile(info: ResolveInfo) {
     }
 }
 
-@Composable
 private fun openChatGPT(context: Context) {
-    val context = LocalContext.current
     val launch = context.packageManager.getLaunchIntentForPackage("com.openai.chatgpt")
     if (launch != null) context.startActivity(launch)
     else context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://chatgpt.com")))
