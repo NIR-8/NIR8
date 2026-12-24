@@ -14,7 +14,7 @@ Migrating existing vaults (automatic, per vault):
 2. Each existing vault user logs in once as usual. The app creates their sign-in account and marks their vault
    `authBound: true`. From that moment the rules make that vault readable/writable only by its owner.
 3. To see who has migrated: Firebase console -> Firestore -> `vaults` -> each document either has `authBound: true`
-   (done) or not (that user has not logged in yet; their encrypted vault is still publicly readable until they do).
+   (done) or not (that user has not completed the migration). Legacy vault documents are not publicly readable: the current Firestore rules require the matching authenticated Vault owner for reads.
    Ask those users to log in, or delete vault documents of people who no longer use it.
 4. Optional: Authentication -> Settings -> turn on **Email enumeration protection**.
 5. Existing users are upgraded to the 600,000-iteration key derivation when they next sign in; no password change is required solely for this upgrade. New passwords must be 12+ characters.
