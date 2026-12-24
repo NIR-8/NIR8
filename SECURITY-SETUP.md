@@ -17,8 +17,7 @@ Migrating existing vaults (automatic, per vault):
    (done) or not (that user has not logged in yet; their encrypted vault is still publicly readable until they do).
    Ask those users to log in, or delete vault documents of people who no longer use it.
 4. Optional: Authentication -> Settings -> turn on **Email enumeration protection**.
-5. Users: change your vault password once after migrating (upgrades key stretching to 600k iterations).
-   New passwords must be 12+ characters.
+5. Existing users are upgraded to the 600,000-iteration key derivation when they next sign in; no password change is required solely for this upgrade. New passwords must be 12+ characters.
 
 ## MedTime cloud sync (added)
 MedTime stores its medicines, six-day dose history, schedule settings and compressed medicine photos in the authenticated user's own Firestore path:
@@ -45,4 +44,4 @@ Because phones/MFA are not available, source edits are protected by a separate s
 - Copied vault passwords are cleared from the clipboard after 30 seconds and when the vault locks.
 - Missing files added: icons, Inter fonts, favicon.ico, /.well-known/security.txt. The stale /calls rules were removed (call log lives in admin).
 - Bump `VERSION` in sw.js together with `BUILD` in index.html on every release.
-- Still to do in the Firebase console: once every vault shows `authBound: true`, delete the `!('authBound' in resource.data)` read clause in firestore.rules.
+- The current `firestore.rules` already requires `authBound: true` on Vault create/update and restricts Vault reads to the authenticated owner (or the explicitly configured admin access for vault `232615`). There is no legacy public-read clause to remove.
