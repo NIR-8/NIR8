@@ -2051,7 +2051,7 @@ const NIR8Backend={
       h('div',{class:'row gap wrap mt'},scheduleDays.map(d=>d.node)),
       h('div',{class:'row gap wrap mt'},h('label',{class:'field'},'Start time',scheduleStart),h('label',{class:'field'},'End time',scheduleEnd)),
       h('button',{class:'btn primary mt',type:'button',disabled:!CL.st||CL.st.off,onclick:()=>{
-        const parseTime = value => { const m=/^(\\d{2}):(\\d{2})$/.exec(value||''); return m ? Number(m[1])*60+Number(m[2]) : -1; };
+        const parseTime = value => { const m=/^(\d{2}):(\d{2})$/.exec(value||''); return m ? Number(m[1])*60+Number(m[2]) : -1; };
         const days = scheduleDays.reduce((sum,d,i)=>sum+(d.input.checked?(1<<i):0),0);
         const start = parseTime(scheduleStart.value), end = parseTime(scheduleEnd.value), index = Number(scheduleSelect.value);
         if (!days) return toast('Choose at least one active day.','bad');
