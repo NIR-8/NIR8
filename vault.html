@@ -1970,7 +1970,9 @@ const NIR8Backend={
     const presets = ['I am in a meeting. I will call you back soon.', 'I am driving. Please text me and I will reply.', 'I am busy at work. Please call after some time.'];
     const busy = (m) => { const msg = reply.value.trim(); const o = { c: 'busy', m }; if (msg) o.msg = msg; clSend(o, 'Sent: handle calls for ' + (m >= 60 ? m / 60 + ' h' : m + ' min') + (msg ? ' with your custom reply.' : '.')); };
 
-    const to = h('input', { type: 'text', id: 'clTo', inputmode: 'tel', placeholder: 'Phone number, e.g. +919876543210', autocomplete: 'off' });
+    const to = h('input', { type: 'text', id: 'clTo', list: 'clContactOptions', inputmode: 'tel', placeholder: 'Contact name or phone number', autocomplete: 'off' });
+    const contactOptions = h('datalist', { id: 'clContactOptions' }, (CL.contacts||[]).map(c=>h('option',{value:String(c.number||''),label:String(c.name||'')})));
+    const contactHint = h('div',{id:'clContactHint',class:'muted small'},'Synced contacts: '+(CL.contacts||[]).length+' · choose a number or type it manually.');
     const text = h('textarea', { id: 'clText', rows: '3', maxlength: '480', placeholder: 'Text to send from your phone' });
     const sendSms = async () => {
       const n = to.value.replace(/[\s-]/g, ''), t = text.value.trim();
