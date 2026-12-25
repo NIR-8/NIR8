@@ -2061,6 +2061,10 @@ const NIR8Backend={
             ' · Torch: ' + (deviceStatus.torch ? 'ON' : 'OFF')
           : 'Waiting for the phone status report. Keep CallPilot online and tap Refresh.'),
         h('div', { class: 'row gap wrap mt' },
+          h('button', { class: 'btn primary', type: 'button', onclick: () => clSend({ c: 'ring_device' }, 'Sent: ring this phone for up to 90 seconds.') }, '🔔 Ring my phone'),
+          h('button', { class: 'btn', type: 'button', onclick: () => clSend({ c: 'stop_ring_device' }, 'Sent: stop phone ringing.') }, 'Stop ringing')),
+        h('p', { class: 'muted small' }, 'The locator uses the phone ringtone for up to 90 seconds. Android volume and Do Not Disturb settings are respected; you can also stop it from the phone notification.'),
+        h('div', { class: 'row gap wrap mt' },
           h('button', { class: 'btn primary', type: 'button', onclick: () => clSend({ c: 'torch', on: true }, 'Sent: turn on phone torch.') }, '🔦 Torch on'),
           h('button', { class: 'btn', type: 'button', onclick: () => clSend({ c: 'torch', on: false }, 'Sent: turn off phone torch.') }, 'Torch off')),
         h('div', { class: 'row gap wrap mt' },
