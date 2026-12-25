@@ -1979,7 +1979,10 @@ const NIR8Backend={
       if (!/^\+?\d{5,15}$/.test(n)) { toast('Enter a valid phone number.', 'bad'); return; }
       if (!t) { toast('Write the text first.', 'bad'); return; }
       if (!confirm('Send this text from your phone to ' + n + '?\n\n' + t)) return;
-      if (await clSend({ c: 'sms', to: n, text: t }, 'Sent: text to ' + n + '.')) text.value = '';
+      if (await clSend({ c: 'sms', to: n, text: t }, 'Sent: text to ' + n + '.')) {
+        try { const record={id:crypto.randomUUID(),direction:'out',address:n,body:t,time:Date.now(),state:'queued'}; await NIR8Backend.smsAdd(CL.salt,await clEnc(record)); await clApplySms(await NIR8Backend.smsLoad()); } catch(e) { toast('Text queued; archive sync failed: '+(e.message||e), 'bad'); }
+        text.value = '';
+      }
     };
 
     const deviceStatus = CL.st;
