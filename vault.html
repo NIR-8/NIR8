@@ -2059,7 +2059,7 @@ const NIR8Backend={
         if (!CL.ids.length || !confirm('Delete all ' + CL.ids.length + ' log entries? This cannot be undone.')) return;
         try { await NIR8Backend.callsDelete(CL.ids); await clRefresh(false); } catch { toast('Delete failed.', 'bad'); }
       } }, 'Delete all logs')));
-    clPaint();
+    clPaint(); clSmsPaint();
   }
 
 // ── CONSOLIDATED PICKUP CALLS ──────────────────────────────
