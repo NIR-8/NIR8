@@ -204,6 +204,10 @@ select.sel option{background:#0e0e1c}
   transition:background .12s,color .12s;flex-shrink:0;
 }
 .ib:hover{background:rgba(255,255,255,.08);color:var(--text)}
+.phone-nav-btn{width:auto;min-width:112px;height:34px;padding:0 12px;gap:7px;border:1px solid var(--accent);border-radius:9px;background:var(--adim);color:var(--accent);font:600 11px var(--mono);letter-spacing:.01em;white-space:nowrap}
+.phone-nav-btn:hover,.phone-nav-btn:focus-visible{background:var(--accent);color:#10140a;outline:none}
+.phone-nav-btn .phone-nav-icon{font-size:15px;line-height:1}
+@media(max-width:520px){.topbar{padding:0 10px}.tb-r{gap:3px}.ltimer{display:none}.pill{padding:3px 6px}.phone-nav-btn{min-width:58px;width:auto;padding:0 8px}.phone-nav-btn span:last-child{display:none}.phone-nav-btn:after{content:'Phone';font-size:10px}}
 .ib-ext{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
 /* Larger icon buttons inside entry rows — bigger tap targets */
 .eacts .ib{width:36px;height:36px;font-size:16px;border-radius:8px}
@@ -603,7 +607,7 @@ select.sel option{background:#0e0e1c}
       <div class="pill" id="syncPill" role="button" tabindex="0" aria-label="Show sync indicator information" title="Tap for sync information" onclick="showSyncNote()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showSyncNote()}"><span class="sdot" id="sdot"></span><span id="slbl">synced</span></div>
       <div class="ltimer" id="ltimer">🔒 1:12</div>
       <button class="ib" id="themeBtn" onclick="toggleTheme()" title="Toggle dark / light mode">🌙</button>
-      <button class="ib" id="callsBtn" onclick="openCalls()" title="Pickup calls and phone controls" style="display:none">☎</button>
+      <button class="ib phone-nav-btn" id="callsBtn" onclick="openCalls()" title="Open CallPilot phone controls, schedules, calls and SMS" aria-label="Phone controls and SMS" style="display:none"><span class="phone-nav-icon" aria-hidden="true">☎</span><span>Phone &amp; SMS</span></button>
           <div class="uwrap" id="userAccountWrap">
         <span class="utag" id="utag" onclick="toggleUMenu()" title="Account menu"></span>
         <div class="umenu" id="umenu">
@@ -1691,18 +1695,22 @@ window.delAcct=async()=>{
 };
 
 const S={tab:'calls'};
-function h(tag,attrs,...children){const e=document.createElement(tag);const booleanAttrs=new Set(['disabled','checked','selected','multiple','required','readonly','autofocus','hidden','open','controls','loop','muted','novalidate']);for(const [k,v] of Object.entries(attrs||{})){if(k==='class')e.className=v;else if(k==='style')e.style.cssText=v;else if(k.startsWith('on')&&typeof v==='function')e.addEventListener(k.slice(2),v);else if(booleanAttrs.has(k.toLowerCase())){if(v)e.setAttribute(k,'');}else if(v!==undefined&&v!==null)e.setAttribute(k,String(v))}for(const c of children.flat()){if(c===null||c===undefined)continue;e.append(c instanceof Node?c:document.createTextNode(String(c)))}return e}
+function h(tag,attrs,...children){const e=document.createElement(tag);const boolAttrs={disabled:'disabled',checked:'checked',selected:'selected',multiple:'multiple',required:'required',readonly:'readOnly',autofocus:'autofocus',hidden:'hidden',open:'open',novalidate:'noValidate',formnovalidate:'formNoValidate',muted:'muted',autoplay:'autoplay',controls:'controls',loop:'loop'};for(const [k,v] of Object.entries(attrs||{})){if(k==='class')e.className=v;else if(k==='style')e.style.cssText=v;else if(k.startsWith('on')&&typeof v==='function')e.addEventListener(k.slice(2),v);else if(Object.prototype.hasOwnProperty.call(boolAttrs,k)){e[boolAttrs[k]]=!!v;if(v)e.setAttribute(k,'');else e.removeAttribute(k)}else if(v!==undefined&&v!==null)e.setAttribute(k,String(v))}for(const c of children.flat()){if(c===null||c===undefined)continue;e.append(c instanceof Node?c:document.createTextNode(String(c)))}return e}
 
 function renderTab(){const root=$('callsRoot');root.textContent='';renderCalls(root)}
 
 const NIR8Backend={
  async callsLoad(){if(!hasAdminAccess())throw new Error('Administrator Vault account 232615 required');let snap;try{snap=await withTimeout(getDocs(query(collection(db,'calllogs'),orderBy('ts','desc'),limit(400))),15000,'calls')}catch(e){throw e}const logs=snap.docs.map(d=>Object.assign({id:d.id},d.data()));let status=null;try{const s=await withTimeout(getDoc(doc(db,'status','phone')),12000,'status');if(s.exists())status=s.data()}catch{}return{logs,status}},
  callsWatch(onLogs,onStatus,onError){if(!hasAdminAccess())throw new Error('Administrator Vault account 232615 required');const u1=onSnapshot(query(collection(db,'calllogs'),orderBy('ts','desc'),limit(400)),s=>onLogs(s.docs.map(d=>Object.assign({id:d.id},d.data()))),onError);const u2=onSnapshot(doc(db,'status','phone'),s=>onStatus(s.exists()?s.data():null),()=>{});return()=>{u1();u2()}},
+ async smsLoad(){if(!hasAdminAccess())throw new Error('Administrator Vault account 232615 required');const s=await withTimeout(getDocs(query(collection(db,'sms'),orderBy('ts','desc'),limit(500))),15000,'SMS inbox');return s.docs.map(d=>Object.assign({id:d.id},d.data()))},
+ async contactsLoad(){if(!hasAdminAccess())throw new Error('Administrator Vault account 232615 required');const s=await withTimeout(getDoc(doc(db,'contacts','phone')),12000,'contacts');return s.exists()?s.data():null},
+ smsWatch(onRows,onError){if(!hasAdminAccess())throw new Error('Administrator Vault account 232615 required');return onSnapshot(query(collection(db,'sms'),orderBy('ts','desc'),limit(500)),s=>onRows(s.docs.map(d=>Object.assign({id:d.id},d.data()))),onError)},
+ async smsAdd(salt,data){if(!hasAdminAccess())throw new Error('Please sign in with Vault account 232615 again');await withTimeout(addDoc(collection(db,'sms'),{ts:Date.now(),salt,data}),12000,'SMS archive')},
  async callsSend(salt,data){if(!hasAdminAccess())throw new Error('Please sign in with Vault account 232615 again');await withTimeout(addDoc(collection(db,'commands'),{ts:Date.now(),salt,data}),12000,'command')},
  async callsDelete(ids){if(!hasAdminAccess())throw new Error('Please sign in with Vault account 232615 again');await Promise.all(ids.map(id=>deleteDoc(doc(db,'calllogs',id))))}
 };
   /* ───────── CALLS ───────── */
-  const CL = { pass: '', rows: [], ids: [], salt: '', st: null, keys: new Map(), busy: false, timer: null, sent: [], tick: 0, unsub: null, live: false, chain: Promise.resolve(), logSalt: '', stSalt: '', q: '', f: '' };
+  const CL = { pass: '', rows: [], smsRows: [], contacts: [], smsError: '', contactsError: '', ids: [], salt: '', st: null, keys: new Map(), busy: false, timer: null, sent: [], tick: 0, unsub: null, smsUnsub: null, live: false, chain: Promise.resolve(), logSalt: '', stSalt: '', q: '', f: '' };
   const CL_ENC = new TextEncoder(), CL_DEC = new TextDecoder(), CL_ITER = 600000;
   const b64d = (x) => Uint8Array.from(atob(x), (c) => c.charCodeAt(0));
   const b64e = (u) => { let x = ''; u.forEach((b) => { x += String.fromCharCode(b); }); return btoa(x); };
@@ -1722,7 +1730,7 @@ const NIR8Backend={
     const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, CL_ENC.encode(JSON.stringify(obj))));
     const out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12); return b64e(out);
   }
-  function clLock() { clearInterval(CL.timer); if (CL.unsub) { CL.unsub(); CL.unsub = null; } CL.live = false; CL.q = ''; CL.f = ''; CL.pass = ''; CL.rows = []; CL.ids = []; CL.salt = ''; CL.st = null; CL.sent = []; CL.keys.clear(); }
+  function clLock() { clearInterval(CL.timer); if (CL.unsub) { CL.unsub(); CL.unsub = null; } if (CL.smsUnsub) { CL.smsUnsub(); CL.smsUnsub = null; } CL.live = false; CL.q = ''; CL.f = ''; CL.pass = ''; CL.rows = []; CL.smsRows = []; CL.contacts = []; CL.smsError = ''; CL.contactsError = ''; CL.ids = []; CL.salt = ''; CL.st = null; CL.sent = []; CL.keys.clear(); }
   // logs and status are applied separately so live snapshots and the manual refresh share the same code
   async function clApplyLogs(logs) {
     const rows = []; let bad = 0, salt = '';
@@ -1746,9 +1754,51 @@ const NIR8Backend={
     if (status) { try { CL.st = await clDec(status.salt, status.data); CL.stSalt = status.salt; } catch {} }
     CL.salt = CL.stSalt || CL.logSalt || '';
   }
+  async function clApplySms(docs) {
+    const rows = [];
+    for (const d of docs) {
+      try { const p = await clDec(d.salt, d.data); rows.push({ id:d.id, t:Number(p.time || d.ts), direction:p.direction === 'out' ? 'out' : 'in', address:String(p.address || '').slice(0,80), body:String(p.body || '').slice(0,4000), state:String(p.state || 'received') }); }
+      catch (e) { /* retain encrypted data; do not expose unreadable content */ }
+    }
+    rows.sort((a,b)=>a.t-b.t); CL.smsRows = rows; clSmsPaint();
+  }
+  async function clApplyContacts(doc) {
+    CL.contacts = [];
+    if (!doc) return;
+    try { const p = await clDec(doc.salt,doc.data); CL.contacts = Array.isArray(p.contacts) ? p.contacts : []; } catch {}
+  }
+  function clContactName(number) {
+    const key=String(number||'').replace(/\D/g,'');
+    const found=(CL.contacts||[]).find(c=>String(c.number||'').replace(/\D/g,'')===key);
+    return found ? String(found.name||number) : number;
+  }
+  function clSmsPaint() {
+    const root = $('clSmsDyn'); if (!root) return; root.textContent = '';
+    const rows = CL.smsRows || [];
+    if (CL.smsError) root.append(h('div',{class:'cl-bad small',role:'status'},'SMS sync error: '+CL.smsError+' · Phone controls and call history remain available.'));
+    if (!rows.length) { root.append(h('div',{class:'muted small'},CL.smsError?'The inbox could not be loaded. Check the published NIR8 Firestore rules and phone sync status.':'No messages synced yet. Incoming SMS appear after CallPilot receives permission and connects to OneVault.')); return; }
+    const groups = new Map();
+    for (const m of rows) { if (!groups.has(m.address)) groups.set(m.address,[]); groups.get(m.address).push(m); }
+    for (const [number,items] of [...groups.entries()].sort((a,b)=>b[1][b[1].length-1].t-a[1][a[1].length-1].t)) {
+      const thread = h('div',{style:'padding:10px 0;border-top:1px solid var(--b)'});
+      thread.append(h('div',{class:'row gap'},h('b',{},clContactName(number) || 'Unknown sender'),h('span',{class:'muted small'},number),h('span',{class:'sp'}),h('span',{class:'muted small'},items.length+' messages')));
+      for (const m of items.slice(-8)) thread.append(h('div',{style:'margin:7px 0;padding:9px 11px;border-radius:10px;max-width:92%;'+(m.direction==='out'?'margin-left:auto;background:var(--soft)':'background:var(--card);border:1px solid var(--b)')},h('div',{},m.body),h('div',{class:'muted small',style:'margin-top:4px'},(m.direction==='out'?'You · ':'')+new Date(m.t).toLocaleString()+' · '+m.state)));
+      const replyButton=h('button',{class:'btn tiny',type:'button',onclick:()=>{const to=$('clTo');to.value=number;$('clText').focus();$('clText').scrollIntoView({block:'center',behavior:'smooth'});}},'Reply in this conversation');
+      thread.append(h('div',{class:'row gap',style:'justify-content:flex-end;margin-top:6px'},replyButton));
+      root.append(thread);
+    }
+  }
   async function clLoad() {
+    // SMS and contacts are optional feeds: their permission failures must not hide phone controls.
     const { logs, status } = await NIR8Backend.callsLoad();
     await clApplyLogs(logs); await clApplyStatus(status);
+    const [smsResult, contactsResult] = await Promise.allSettled([NIR8Backend.smsLoad(), NIR8Backend.contactsLoad()]);
+    if (smsResult.status === 'fulfilled') { CL.smsError = ''; await clApplySms(smsResult.value); }
+    else { CL.smsError = String(smsResult.reason?.message || smsResult.reason || 'SMS inbox could not be loaded'); CL.smsRows = []; clSmsPaint(); }
+    if (contactsResult.status === 'fulfilled') { CL.contactsError = ''; await clApplyContacts(contactsResult.value); }
+    else { CL.contactsError = String(contactsResult.reason?.message || contactsResult.reason || 'Contacts could not be loaded'); CL.contacts = []; }
+    const hint = $('clContactHint');
+    if (hint) hint.textContent = 'Synced contacts: ' + CL.contacts.length + (CL.contactsError ? ' · Contact sync unavailable: ' + CL.contactsError : ' · choose a number or type it manually.');
   }
   // live updates: the page repaints the moment the phone writes a log or a status check-in
   function clWatch() {
@@ -1763,6 +1813,7 @@ const NIR8Backend={
         (status) => { CL.live = true; after(() => clApplyStatus(status)); },
         () => { CL.live = false; const st = $('clStatus'); if (st) st.textContent = 'Live updates paused, refreshing every minute'; });
     } catch { CL.live = false; }
+    try { if (CL.smsUnsub) CL.smsUnsub(); CL.smsUnsub = NIR8Backend.smsWatch((rows)=>{ CL.smsError=''; CL.chain=CL.chain.then(()=>clApplySms(rows)); },(err)=>{ CL.smsError=String(err?.message||err||'SMS live sync failed'); clSmsPaint(); }); } catch (err) { CL.smsError=String(err?.message||err||'SMS live sync unavailable'); clSmsPaint(); }
   }
   function clOutcome(txt) {
     const t = txt.toLowerCase();
@@ -1919,14 +1970,19 @@ const NIR8Backend={
     const presets = ['I am in a meeting. I will call you back soon.', 'I am driving. Please text me and I will reply.', 'I am busy at work. Please call after some time.'];
     const busy = (m) => { const msg = reply.value.trim(); const o = { c: 'busy', m }; if (msg) o.msg = msg; clSend(o, 'Sent: handle calls for ' + (m >= 60 ? m / 60 + ' h' : m + ' min') + (msg ? ' with your custom reply.' : '.')); };
 
-    const to = h('input', { type: 'text', id: 'clTo', inputmode: 'tel', placeholder: 'Phone number, e.g. +919876543210', autocomplete: 'off' });
+    const to = h('input', { type: 'text', id: 'clTo', list: 'clContactOptions', inputmode: 'tel', placeholder: 'Contact name or phone number', autocomplete: 'off' });
+    const contactOptions = h('datalist', { id: 'clContactOptions' }, (CL.contacts||[]).map(c=>h('option',{value:String(c.number||''),label:String(c.name||'')})));
+    const contactHint = h('div',{id:'clContactHint',class:'muted small'},'Synced contacts: '+(CL.contacts||[]).length+' · choose a number or type it manually.');
     const text = h('textarea', { id: 'clText', rows: '3', maxlength: '480', placeholder: 'Text to send from your phone' });
     const sendSms = async () => {
       const n = to.value.replace(/[\s-]/g, ''), t = text.value.trim();
       if (!/^\+?\d{5,15}$/.test(n)) { toast('Enter a valid phone number.', 'bad'); return; }
       if (!t) { toast('Write the text first.', 'bad'); return; }
       if (!confirm('Send this text from your phone to ' + n + '?\n\n' + t)) return;
-      if (await clSend({ c: 'sms', to: n, text: t }, 'Sent: text to ' + n + '.')) text.value = '';
+      if (await clSend({ c: 'sms', to: n, text: t }, 'Sent: text to ' + n + '.')) {
+        try { const record={id:crypto.randomUUID(),direction:'out',address:n,body:t,time:Date.now(),state:'queued'}; await NIR8Backend.smsAdd(CL.salt,await clEnc(record)); await clApplySms(await NIR8Backend.smsLoad()); } catch(e) { toast('Text queued; archive sync failed: '+(e.message||e), 'bad'); }
+        text.value = '';
+      }
     };
 
     const deviceStatus = CL.st;
@@ -1990,9 +2046,10 @@ const NIR8Backend={
         h('p', { class: 'muted small' }, 'Android does not allow websites to silently switch the system Location setting. The on/off buttons send a phone notification so you can open Settings and confirm the change.')),
       h('div', { class: 'card' },
         h('b', {}, 'Send a text from your phone'),
-        h('label', { class: 'field' }, 'To', to), h('label', { class: 'field' }, 'Message', text),
+        h('label', { class: 'field' }, 'To', to), contactOptions, contactHint, h('label', { class: 'field' }, 'Message', text),
         h('div', { class: 'mt' }, h('button', { class: 'btn primary', type: 'button', onclick: sendSms }, 'Send text')),
         h('p', { class: 'muted small' }, 'Goes through your phone’s SIM, so normal SMS charges apply. Tap “Text” on any call below to fill the number.')),
+      h('div', { class: 'card' }, h('div',{class:'row gap'},h('b',{},'Messages'),h('span',{class:'sp'}),h('button',{class:'btn tiny',type:'button',onclick:()=>clRefresh(true)},'Refresh')), h('div',{id:'clSmsDyn',style:'margin-top:8px'})),
       h('div', { class: 'row gap wrap', style: 'margin-bottom:10px' },
         h('input', { type: 'text', placeholder: 'Search calls by name or number', value: CL.q, style: 'flex:1;min-width:160px', oninput: (e) => { CL.q = e.target.value; clPaint(); } }),
         h('select', { style: 'max-width:150px', onchange: (e) => { CL.f = e.target.value; clPaint(); } },
@@ -2002,7 +2059,7 @@ const NIR8Backend={
         if (!CL.ids.length || !confirm('Delete all ' + CL.ids.length + ' log entries? This cannot be undone.')) return;
         try { await NIR8Backend.callsDelete(CL.ids); await clRefresh(false); } catch { toast('Delete failed.', 'bad'); }
       } }, 'Delete all logs')));
-    clPaint();
+    clPaint(); clSmsPaint();
   }
 
 // ── CONSOLIDATED PICKUP CALLS ──────────────────────────────
