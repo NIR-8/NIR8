@@ -2021,6 +2021,43 @@ const NIR8Backend={
     const mapHref = hasLocationFix
       ? 'https://www.google.com/maps?q=' + encodeURIComponent(deviceStatus.lat + ',' + deviceStatus.lon)
       : '';
+    const scheduleSelect = h('select', { class: 'field', style: 'max-width:220px' },
+      [[1,'Sleeping'],[2,'Shift A'],[3,'Shift B'],[4,'Shift C'],[5,'Custom']].map(([v,label]) => h('option',{value:String(v)},label)));
+    scheduleSelect.value = '1';
+    const scheduleStart = h('input',{type:'time',class:'field',value:'22:00',style:'max-width:150px'});
+    const scheduleEnd = h('input',{type:'time',class:'field',value:'07:00',style:'max-width:150px'});
+    const scheduleDays = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map((day,index) => {
+      const input = h('input',{type:'checkbox',checked:true});
+      return { input, node:h('label',{class:'row gap small',style:'align-items:center'},input,day) };
+    });
+    const minuteText = value => {
+      const n = Math.max(0,Math.min(1439,Number(value)||0));
+      return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
+    };
+    const loadScheduleEditor = () => {
+      const cfg = (CL.st?.schedules || []).find(x => Number(x.i) === Number(scheduleSelect.value));
+      if (cfg) {
+        scheduleStart.value = minuteText(cfg.start);
+        scheduleEnd.value = minuteText(cfg.end);
+        scheduleDays.forEach((d,i) => { d.input.checked = (Number(cfg.days||0) & (1<<i)) !== 0; });
+      }
+    };
+    scheduleSelect.addEventListener('change',loadScheduleEditor);
+    loadScheduleEditor();
+    const scheduleEditor = h('div',{class:'card'},
+      h('b',{},'Edit shift days and timings'),
+      h('p',{class:'muted small'},'Changes are saved on the phone itself. Choose the shift, select its active days, set start/end time, then apply.'),
+      h('div',{class:'row gap wrap mt'},scheduleSelect),
+      h('div',{class:'row gap wrap mt'},scheduleDays.map(d=>d.node)),
+      h('div',{class:'row gap wrap mt'},h('label',{class:'field'},'Start time',scheduleStart),h('label',{class:'field'},'End time',scheduleEnd)),
+      h('button',{class:'btn primary mt',type:'button',disabled:!CL.st||CL.st.off,onclick:()=>{
+        const parseTime = value => { const m=/^(\\d{2}):(\\d{2})$/.exec(value||''); return m ? Number(m[1])*60+Number(m[2]) : -1; };
+        const days = scheduleDays.reduce((sum,d,i)=>sum+(d.input.checked?(1<<i):0),0);
+        const start = parseTime(scheduleStart.value), end = parseTime(scheduleEnd.value), index = Number(scheduleSelect.value);
+        if (!days) return toast('Choose at least one active day.','bad');
+        if (start<0||end<0||start===end) return toast('Choose a valid, non-empty time range.','bad');
+        clSend({c:'schedule_config',i:index,days,start,end},'Sent: update '+scheduleSelect.options[scheduleSelect.selectedIndex].text+' schedule.');
+      }},'Save shift to phone'));
     root.append(
       h('div', { class: 'row gap wrap', style: 'margin-bottom:12px' },
         h('b', {}, 'Calls'), h('span', { class: 'muted small', id: 'clStatus' }, CL.live ? 'Live' : 'Updated ' + clTime(Date.now())), h('span', { class: 'sp' }),
@@ -2042,6 +2079,7 @@ const NIR8Backend={
           [[1, 'Sleeping'], [2, 'Shift A'], [3, 'Shift B'], [4, 'Shift C'], [5, 'Custom'], [0, 'No schedule']].map(([v, label]) =>
             h('button', { class: Number(CL.st?.sch ?? -1) === v ? 'btn primary' : 'btn', type: 'button', disabled: !CL.st || CL.st.off, onclick: () => clSend({ c: 'schedule', i: v }, 'Sent: switch to ' + label + '.') }, label))),
         h('p', { class: 'muted small', style: 'margin-top:10px' }, CL.st ? (CL.st.off ? 'Phone is offline. Turn online mode back on from the phone to use remote controls.' : 'Selected on phone: ' + (['No schedule', 'Sleeping', 'Shift A', 'Shift B', 'Shift C', 'Custom'][CL.st.sch ?? 0] || 'Unknown')) : 'Waiting for the phone to report its selected schedule.')),
+      scheduleEditor,
       h('div', { class: 'card' },
         h('b', {}, 'CallPilot remote controls'),
         h('p', { class: 'muted small' }, 'These controls send actions to the phone through the encrypted Vault command channel.'),
