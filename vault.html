@@ -1914,13 +1914,18 @@ const NIR8Backend={
       const lc = st ? st.lc : undefined;
       box.append(h('div', { class: 'card small' }, h('b', {}, 'Commands you sent'),
         ...CL.sent.map((s) => {
+          const result = Array.isArray(st?.cmdHistory) ? st.cmdHistory.find(x => Number(x.t) === s.t) : null;
           let tag = 'waiting for the phone';
-          if (lc === undefined && st) tag = 'sent (install the new Pickup app to see confirmations)';
+          if (result?.message) tag = 'phone result: ' + result.message;
+          else if (lc === undefined && st) tag = 'sent (install the updated CallPilot app to receive confirmations)';
           else if (lc !== undefined && lc >= s.t) tag = s.t === lc && st.lcm ? 'phone confirmed: ' + st.lcm : 'phone confirmed';
           else if (Date.now() - s.t > 30 * 60e3) tag = 'no confirmation (the phone ignores commands older than 30 min)';
           return h('div', {}, clTime(s.t) + ' · ' + s.label + ' · ' + tag);
         })));
     }
+    const history = Array.isArray(st?.cmdHistory) ? st.cmdHistory.slice().reverse().slice(0,12) : [];
+    if (history.length) box.append(h('div',{class:'card small'},h('b',{},'Recent phone command results'),
+      ...history.map(x=>h('div',{},clTime(Number(x.t)||0)+' · '+String(x.message||'Command processed')))));
     const cards = clGroup(CL.rows), today = cards.filter((c) => c.call && clDay(c.t) === 'Today');
     const count = (re) => today.filter((c) => re.test((c.title + ' ' + c.lines.join(' ')).toLowerCase())).length;
     box.append(h('div', { class: 'row gap wrap', style: 'margin-bottom:6px' },
