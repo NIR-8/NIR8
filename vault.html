@@ -1706,12 +1706,13 @@ const NIR8Backend={
  async contactsLoad(){if(!hasAdminAccess())throw new Error('Administrator Vault account 232615 required');const s=await withTimeout(getDoc(doc(db,'contacts','phone')),12000,'contacts');return s.exists()?s.data():null},
  smsWatch(onRows,onError){if(!hasAdminAccess())throw new Error('Administrator Vault account 232615 required');return onSnapshot(query(collection(db,'sms'),orderBy('ts','desc'),limit(500)),s=>onRows(s.docs.map(d=>Object.assign({id:d.id},d.data()))),onError)},
  async smsAdd(salt,data){if(!hasAdminAccess())throw new Error('Please sign in with Vault account 232615 again');await withTimeout(addDoc(collection(db,'sms'),{ts:Date.now(),salt,data}),12000,'SMS archive')},
+ async smsDelete(id){if(!hasAdminAccess())throw new Error('Please sign in with Vault account 232615 again');if(!/^[A-Za-z0-9_-]{10,150}$/.test(String(id||'')))throw new Error('Invalid SMS archive item');await withTimeout(deleteDoc(doc(db,'sms',id)),12000,'delete SMS message')},
  async smsDeleteAll(){if(!hasAdminAccess())throw new Error('Please sign in with Vault account 232615 again');let removed=0;for(let page=0;page<100;page++){const snap=await withTimeout(getDocs(query(collection(db,'sms'),limit(400))),15000,'load SMS archive for clearing');if(snap.empty)return removed;await withTimeout(Promise.all(snap.docs.map(d=>deleteDoc(d.ref))),20000,'clear SMS archive');removed+=snap.size;if(snap.size<400)return removed;}throw new Error('More than 40,000 messages were found; run Clear messages again to finish safely.')},
  async callsSend(salt,data){if(!hasAdminAccess())throw new Error('Please sign in with Vault account 232615 again');await withTimeout(addDoc(collection(db,'commands'),{ts:Date.now(),salt,data}),12000,'command')},
  async callsDelete(ids){if(!hasAdminAccess())throw new Error('Please sign in with Vault account 232615 again');await Promise.all(ids.map(id=>deleteDoc(doc(db,'calllogs',id))))}
 };
   /* ───────── CALLS ───────── */
-  const CL = { pass: '', rows: [], smsRows: [], smsIds: [], contacts: [], smsError: '', contactsError: '', ids: [], salt: '', st: null, keys: new Map(), busy: false, timer: null, sent: [], tick: 0, unsub: null, smsUnsub: null, live: false, chain: Promise.resolve(), logSalt: '', stSalt: '', q: '', f: '' };
+  const CL = { pass: '', rows: [], smsRows: [], smsIds: [], contacts: [], smsError: '', contactsError: '', smsQ: '', ids: [], salt: '', st: null, keys: new Map(), busy: false, timer: null, sent: [], tick: 0, unsub: null, smsUnsub: null, live: false, chain: Promise.resolve(), logSalt: '', stSalt: '', q: '', f: '' };
   const CL_ENC = new TextEncoder(), CL_DEC = new TextDecoder(), CL_ITER = 600000;
   const b64d = (x) => Uint8Array.from(atob(x), (c) => c.charCodeAt(0));
   const b64e = (u) => { let x = ''; u.forEach((b) => { x += String.fromCharCode(b); }); return btoa(x); };
@@ -1773,18 +1774,39 @@ const NIR8Backend={
     const found=(CL.contacts||[]).find(c=>String(c.number||'').replace(/\D/g,'')===key);
     return found ? String(found.name||number) : number;
   }
+  async function clDeleteSmsMessage(message) {
+    if (!message?.id || !confirm('Delete this message from the synced Vault archive? The original message on the phone SIM will not be deleted.')) return;
+    try {
+      await NIR8Backend.smsDelete(message.id);
+      CL.smsRows = (CL.smsRows || []).filter(x => x.id !== message.id);
+      CL.smsIds = (CL.smsIds || []).filter(x => x !== message.id);
+      clSmsPaint();
+      toast('Message removed from the Vault archive.');
+    } catch (e) { toast('Could not delete message: ' + (e.message || e), 'bad'); }
+  }
   function clSmsPaint() {
     const root = $('clSmsDyn'); if (!root) return; root.textContent = '';
     const rows = CL.smsRows || [];
     const clearButton = $('clSmsClear'); if (clearButton) clearButton.disabled = !CL.smsIds.length;
     if (CL.smsError) root.append(h('div',{class:'cl-bad small',role:'status'},'SMS sync error: '+CL.smsError+' · Phone controls and call history remain available.'));
     if (!rows.length) { root.append(h('div',{class:'muted small'},CL.smsError?'The inbox could not be loaded. Check the published NIR8 Firestore rules and phone sync status.':'No messages synced yet. Incoming SMS appear after CallPilot receives permission and connects to OneVault.')); return; }
+    const q = String(CL.smsQ || '').trim().toLowerCase();
+    const filtered = rows.filter(m => !q || (String(m.address||'')+' '+clContactName(m.address)+' '+String(m.body||'')).toLowerCase().includes(q));
+    if (!filtered.length) { root.append(h('div',{class:'muted small'},'No messages match your search.')); return; }
     const groups = new Map();
-    for (const m of rows) { if (!groups.has(m.address)) groups.set(m.address,[]); groups.get(m.address).push(m); }
+    for (const m of filtered) { if (!groups.has(m.address)) groups.set(m.address,[]); groups.get(m.address).push(m); }
     for (const [number,items] of [...groups.entries()].sort((a,b)=>b[1][b[1].length-1].t-a[1][a[1].length-1].t)) {
       const thread = h('div',{style:'padding:10px 0;border-top:1px solid var(--b)'});
       thread.append(h('div',{class:'row gap'},h('b',{},clContactName(number) || 'Unknown sender'),h('span',{class:'muted small'},number),h('span',{class:'sp'}),h('span',{class:'muted small'},items.length+' messages')));
-      for (const m of items.slice(-8)) thread.append(h('div',{style:'margin:7px 0;padding:9px 11px;border-radius:10px;max-width:92%;'+(m.direction==='out'?'margin-left:auto;background:var(--soft)':'background:var(--card);border:1px solid var(--b)')},h('div',{},m.body),h('div',{class:'muted small',style:'margin-top:4px'},(m.direction==='out'?'You · ':'')+new Date(m.t).toLocaleString()+' · '+m.state)));
+      for (const m of items.slice(-12)) {
+        const bubble = h('div',{style:'margin:7px 0;padding:9px 11px;border-radius:10px;max-width:92%;'+(m.direction==='out'?'margin-left:auto;background:var(--soft)':'background:var(--card);border:1px solid var(--b)')},
+          h('div',{},m.body),
+          h('div',{class:'row gap',style:'align-items:center;margin-top:4px'},
+            h('span',{class:'muted small'},(m.direction==='out'?'You · ':'')+new Date(m.t).toLocaleString()+' · '+m.state),
+            h('span',{class:'sp'}),
+            h('button',{class:'btn tiny ghost',type:'button',onclick:()=>clDeleteSmsMessage(m)},'Delete')));
+        thread.append(bubble);
+      }
       const replyButton=h('button',{class:'btn tiny',type:'button',onclick:()=>{const to=$('clTo');to.value=number;$('clText').focus();$('clText').scrollIntoView({block:'center',behavior:'smooth'});}},'Reply in this conversation');
       thread.append(h('div',{class:'row gap',style:'justify-content:flex-end;margin-top:6px'},replyButton));
       root.append(thread);
@@ -2052,7 +2074,7 @@ const NIR8Backend={
         h('label', { class: 'field' }, 'To', to), contactOptions, contactHint, h('label', { class: 'field' }, 'Message', text),
         h('div', { class: 'mt' }, h('button', { class: 'btn primary', type: 'button', onclick: sendSms }, 'Send text')),
         h('p', { class: 'muted small' }, 'Goes through your phone’s SIM, so normal SMS charges apply. Tap “Text” on any call below to fill the number.')),
-      h('div', { class: 'card' }, h('div',{class:'row gap wrap'},h('b',{},'Messages'),h('span',{class:'sp'}),h('button',{class:'btn tiny',type:'button',onclick:()=>clRefresh(true)},'Refresh'),h('button',{id:'clSmsClear',class:'btn tiny danger',type:'button',disabled:!CL.smsIds.length,onclick:async()=>{if(!CL.smsIds.length)return toast('There are no synced messages to clear.');if(!confirm('Clear all synced messages from the Vault archive? This does not delete messages from the phone SIM inbox.'))return;try{const removed=await NIR8Backend.smsDeleteAll();CL.smsRows=[];CL.smsIds=[];clSmsPaint();toast('Cleared '+removed+' synced messages from the Vault archive.');}catch(e){toast('Could not clear messages: '+(e.message||e),'bad');}}},'Clear messages')), h('div',{id:'clSmsDyn',style:'margin-top:8px'})),
+      h('div', { class: 'card' }, h('div',{class:'row gap wrap'},h('b',{},'Messages'),h('span',{class:'sp'}),h('button',{class:'btn tiny',type:'button',onclick:()=>clRefresh(true)},'Refresh'),h('button',{id:'clSmsClear',class:'btn tiny danger',type:'button',disabled:!CL.smsIds.length,onclick:async()=>{if(!CL.smsIds.length)return toast('There are no synced messages to clear.');if(!confirm('Clear all synced messages from the Vault archive? This does not delete messages from the phone SIM inbox.'))return;try{const removed=await NIR8Backend.smsDeleteAll();CL.smsRows=[];CL.smsIds=[];clSmsPaint();toast('Cleared '+removed+' synced messages from the Vault archive.');}catch(e){toast('Could not clear messages: '+(e.message||e),'bad');}}},'Clear messages')),h('input',{type:'search',class:'field',placeholder:'Search messages, numbers or contacts',value:CL.smsQ,oninput:e=>{CL.smsQ=e.target.value;clSmsPaint();},style:'width:100%;margin-top:10px'}), h('div',{id:'clSmsDyn',style:'margin-top:8px'})),
       h('div', { class: 'row gap wrap', style: 'margin-bottom:10px' },
         h('input', { type: 'text', placeholder: 'Search calls by name or number', value: CL.q, style: 'flex:1;min-width:160px', oninput: (e) => { CL.q = e.target.value; clPaint(); } }),
         h('select', { style: 'max-width:150px', onchange: (e) => { CL.f = e.target.value; clPaint(); } },
