@@ -1706,11 +1706,12 @@ const NIR8Backend={
  async contactsLoad(){if(!hasAdminAccess())throw new Error('Administrator Vault account 232615 required');const s=await withTimeout(getDoc(doc(db,'contacts','phone')),12000,'contacts');return s.exists()?s.data():null},
  smsWatch(onRows,onError){if(!hasAdminAccess())throw new Error('Administrator Vault account 232615 required');return onSnapshot(query(collection(db,'sms'),orderBy('ts','desc'),limit(500)),s=>onRows(s.docs.map(d=>Object.assign({id:d.id},d.data()))),onError)},
  async smsAdd(salt,data){if(!hasAdminAccess())throw new Error('Please sign in with Vault account 232615 again');await withTimeout(addDoc(collection(db,'sms'),{ts:Date.now(),salt,data}),12000,'SMS archive')},
+ async smsDelete(ids){if(!hasAdminAccess())throw new Error('Please sign in with Vault account 232615 again');const unique=[...new Set((ids||[]).filter(id=>typeof id==='string'&&id.length>0))];for(let i=0;i<unique.length;i+=400){const batch=writeBatch(db);unique.slice(i,i+400).forEach(id=>batch.delete(doc(db,'sms',id)));await withTimeout(batch.commit(),15000,'clear SMS archive') }},
  async callsSend(salt,data){if(!hasAdminAccess())throw new Error('Please sign in with Vault account 232615 again');await withTimeout(addDoc(collection(db,'commands'),{ts:Date.now(),salt,data}),12000,'command')},
  async callsDelete(ids){if(!hasAdminAccess())throw new Error('Please sign in with Vault account 232615 again');await Promise.all(ids.map(id=>deleteDoc(doc(db,'calllogs',id))))}
 };
   /* ───────── CALLS ───────── */
-  const CL = { pass: '', rows: [], smsRows: [], contacts: [], smsError: '', contactsError: '', ids: [], salt: '', st: null, keys: new Map(), busy: false, timer: null, sent: [], tick: 0, unsub: null, smsUnsub: null, live: false, chain: Promise.resolve(), logSalt: '', stSalt: '', q: '', f: '' };
+  const CL = { pass: '', rows: [], smsRows: [], smsIds: [], contacts: [], smsError: '', contactsError: '', ids: [], salt: '', st: null, keys: new Map(), busy: false, timer: null, sent: [], tick: 0, unsub: null, smsUnsub: null, live: false, chain: Promise.resolve(), logSalt: '', stSalt: '', q: '', f: '' };
   const CL_ENC = new TextEncoder(), CL_DEC = new TextDecoder(), CL_ITER = 600000;
   const b64d = (x) => Uint8Array.from(atob(x), (c) => c.charCodeAt(0));
   const b64e = (u) => { let x = ''; u.forEach((b) => { x += String.fromCharCode(b); }); return btoa(x); };
@@ -1730,7 +1731,7 @@ const NIR8Backend={
     const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, CL_ENC.encode(JSON.stringify(obj))));
     const out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12); return b64e(out);
   }
-  function clLock() { clearInterval(CL.timer); if (CL.unsub) { CL.unsub(); CL.unsub = null; } if (CL.smsUnsub) { CL.smsUnsub(); CL.smsUnsub = null; } CL.live = false; CL.q = ''; CL.f = ''; CL.pass = ''; CL.rows = []; CL.smsRows = []; CL.contacts = []; CL.smsError = ''; CL.contactsError = ''; CL.ids = []; CL.salt = ''; CL.st = null; CL.sent = []; CL.keys.clear(); }
+  function clLock() { clearInterval(CL.timer); if (CL.unsub) { CL.unsub(); CL.unsub = null; } if (CL.smsUnsub) { CL.smsUnsub(); CL.smsUnsub = null; } CL.live = false; CL.q = ''; CL.f = ''; CL.pass = ''; CL.rows = []; CL.smsRows = []; CL.smsIds = []; CL.contacts = []; CL.smsError = ''; CL.contactsError = ''; CL.ids = []; CL.salt = ''; CL.st = null; CL.sent = []; CL.keys.clear(); }
   // logs and status are applied separately so live snapshots and the manual refresh share the same code
   async function clApplyLogs(logs) {
     const rows = []; let bad = 0, salt = '';
@@ -1755,7 +1756,7 @@ const NIR8Backend={
     CL.salt = CL.stSalt || CL.logSalt || '';
   }
   async function clApplySms(docs) {
-    const rows = [];
+    const rows = []; CL.smsIds = docs.map(d => d.id).filter(Boolean);
     for (const d of docs) {
       try { const p = await clDec(d.salt, d.data); rows.push({ id:d.id, t:Number(p.time || d.ts), direction:p.direction === 'out' ? 'out' : 'in', address:String(p.address || '').slice(0,80), body:String(p.body || '').slice(0,4000), state:String(p.state || 'received') }); }
       catch (e) { /* retain encrypted data; do not expose unreadable content */ }
@@ -2049,7 +2050,7 @@ const NIR8Backend={
         h('label', { class: 'field' }, 'To', to), contactOptions, contactHint, h('label', { class: 'field' }, 'Message', text),
         h('div', { class: 'mt' }, h('button', { class: 'btn primary', type: 'button', onclick: sendSms }, 'Send text')),
         h('p', { class: 'muted small' }, 'Goes through your phone’s SIM, so normal SMS charges apply. Tap “Text” on any call below to fill the number.')),
-      h('div', { class: 'card' }, h('div',{class:'row gap'},h('b',{},'Messages'),h('span',{class:'sp'}),h('button',{class:'btn tiny',type:'button',onclick:()=>clRefresh(true)},'Refresh')), h('div',{id:'clSmsDyn',style:'margin-top:8px'})),
+      h('div', { class: 'card' }, h('div',{class:'row gap wrap'},h('b',{},'Messages'),h('span',{class:'sp'}),h('button',{class:'btn tiny',type:'button',onclick:()=>clRefresh(true)},'Refresh'),h('button',{class:'btn tiny danger',type:'button',disabled:!CL.smsIds.length,onclick:async()=>{const ids=[...CL.smsIds];if(!ids.length)return toast('There are no synced messages to clear.');if(!confirm('Clear all '+ids.length+' synced messages from the Vault archive? This does not delete messages from the phone SIM inbox.'))return;try{await NIR8Backend.smsDelete(ids);CL.smsRows=[];CL.smsIds=[];clSmsPaint();toast('Synced message archive cleared.');}catch(e){toast('Could not clear messages: '+(e.message||e),'bad');}}},'Clear messages')), h('div',{id:'clSmsDyn',style:'margin-top:8px'})),
       h('div', { class: 'row gap wrap', style: 'margin-bottom:10px' },
         h('input', { type: 'text', placeholder: 'Search calls by name or number', value: CL.q, style: 'flex:1;min-width:160px', oninput: (e) => { CL.q = e.target.value; clPaint(); } }),
         h('select', { style: 'max-width:150px', onchange: (e) => { CL.f = e.target.value; clPaint(); } },
