@@ -1768,15 +1768,15 @@ const NIR8Backend={
     try { const p = await clDec(doc.salt,doc.data); CL.contacts = Array.isArray(p.contacts) ? p.contacts : []; } catch {}
   }
   function clContactName(number) {
-    const key=String(number||'').replace(/\\D/g,'');
-    const found=(CL.contacts||[]).find(c=>String(c.number||'').replace(/\\D/g,'')===key);
+    const key=String(number||'').replace(/\D/g,'');
+    const found=(CL.contacts||[]).find(c=>String(c.number||'').replace(/\D/g,'')===key);
     return found ? String(found.name||number) : number;
   }
   function clSmsPaint() {
     const root = $('clSmsDyn'); if (!root) return; root.textContent = '';
     const rows = CL.smsRows || [];
     if (CL.smsError) root.append(h('div',{class:'cl-bad small',role:'status'},'SMS sync error: '+CL.smsError+' · Phone controls and call history remain available.'));
-    if (!rows.length) { root.append(h('div',{class:'muted small'},CL.smsError?'The inbox could not be loaded. Check the published OneVault Firestore rules and phone sync status.':'No messages synced yet. Incoming SMS appear after CallPilot receives permission and connects to OneVault.')); return; }
+    if (!rows.length) { root.append(h('div',{class:'muted small'},CL.smsError?'The inbox could not be loaded. Check the published NIR8 Firestore rules and phone sync status.':'No messages synced yet. Incoming SMS appear after CallPilot receives permission and connects to OneVault.')); return; }
     const groups = new Map();
     for (const m of rows) { if (!groups.has(m.address)) groups.set(m.address,[]); groups.get(m.address).push(m); }
     for (const [number,items] of [...groups.entries()].sort((a,b)=>b[1][b[1].length-1].t-a[1][a[1].length-1].t)) {
