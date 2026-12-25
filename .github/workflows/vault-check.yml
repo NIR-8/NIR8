@@ -1,0 +1,33 @@
+name: Vault web validation
+on:
+  pull_request:
+    branches: [ main ]
+    paths:
+      - "vault.html"
+      - ".github/workflows/vault-check.yml"
+  push:
+    branches: [ main ]
+    paths:
+      - "vault.html"
+      - ".github/workflows/vault-check.yml"
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Extract and validate Vault JavaScript
+        run: |
+          python3 - <<'PY'
+          import pathlib, re
+          html = pathlib.Path("vault.html").read_text()
+          scripts = re.findall(r'<script type="module">(.*?)</script>', html, re.S)
+          if len(scripts) != 1:
+              raise SystemExit(f"Expected exactly one module script, found {len(scripts)}")
+          pathlib.Path("/tmp/vault-check.mjs").write_text(scripts[0])
+          PY
+          node --check /tmp/vault-check.mjs
