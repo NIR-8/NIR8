@@ -1754,9 +1754,51 @@ const NIR8Backend={
     if (status) { try { CL.st = await clDec(status.salt, status.data); CL.stSalt = status.salt; } catch {} }
     CL.salt = CL.stSalt || CL.logSalt || '';
   }
+  async function clApplySms(docs) {
+    const rows = [];
+    for (const d of docs) {
+      try { const p = await clDec(d.salt, d.data); rows.push({ id:d.id, t:Number(p.time || d.ts), direction:p.direction === 'out' ? 'out' : 'in', address:String(p.address || '').slice(0,80), body:String(p.body || '').slice(0,4000), state:String(p.state || 'received') }); }
+      catch (e) { /* retain encrypted data; do not expose unreadable content */ }
+    }
+    rows.sort((a,b)=>a.t-b.t); CL.smsRows = rows; clSmsPaint();
+  }
+  async function clApplyContacts(doc) {
+    CL.contacts = [];
+    if (!doc) return;
+    try { const p = await clDec(doc.salt,doc.data); CL.contacts = Array.isArray(p.contacts) ? p.contacts : []; } catch {}
+  }
+  function clContactName(number) {
+    const key=String(number||'').replace(/\\D/g,'');
+    const found=(CL.contacts||[]).find(c=>String(c.number||'').replace(/\\D/g,'')===key);
+    return found ? String(found.name||number) : number;
+  }
+  function clSmsPaint() {
+    const root = $('clSmsDyn'); if (!root) return; root.textContent = '';
+    const rows = CL.smsRows || [];
+    if (CL.smsError) root.append(h('div',{class:'cl-bad small',role:'status'},'SMS sync error: '+CL.smsError+' · Phone controls and call history remain available.'));
+    if (!rows.length) { root.append(h('div',{class:'muted small'},CL.smsError?'The inbox could not be loaded. Check the published OneVault Firestore rules and phone sync status.':'No messages synced yet. Incoming SMS appear after CallPilot receives permission and connects to OneVault.')); return; }
+    const groups = new Map();
+    for (const m of rows) { if (!groups.has(m.address)) groups.set(m.address,[]); groups.get(m.address).push(m); }
+    for (const [number,items] of [...groups.entries()].sort((a,b)=>b[1][b[1].length-1].t-a[1][a[1].length-1].t)) {
+      const thread = h('div',{style:'padding:10px 0;border-top:1px solid var(--b)'});
+      thread.append(h('div',{class:'row gap'},h('b',{},clContactName(number) || 'Unknown sender'),h('span',{class:'muted small'},number),h('span',{class:'sp'}),h('span',{class:'muted small'},items.length+' messages')));
+      for (const m of items.slice(-8)) thread.append(h('div',{style:'margin:7px 0;padding:9px 11px;border-radius:10px;max-width:92%;'+(m.direction==='out'?'margin-left:auto;background:var(--soft)':'background:var(--card);border:1px solid var(--b)')},h('div',{},m.body),h('div',{class:'muted small',style:'margin-top:4px'},(m.direction==='out'?'You · ':'')+new Date(m.t).toLocaleString()+' · '+m.state)));
+      const replyButton=h('button',{class:'btn tiny',type:'button',onclick:()=>{const to=$('clTo');to.value=number;$('clText').focus();$('clText').scrollIntoView({block:'center',behavior:'smooth'});}},'Reply in this conversation');
+      thread.append(h('div',{class:'row gap',style:'justify-content:flex-end;margin-top:6px'},replyButton));
+      root.append(thread);
+    }
+  }
   async function clLoad() {
+    // SMS and contacts are optional feeds: their permission failures must not hide phone controls.
     const { logs, status } = await NIR8Backend.callsLoad();
     await clApplyLogs(logs); await clApplyStatus(status);
+    const [smsResult, contactsResult] = await Promise.allSettled([NIR8Backend.smsLoad(), NIR8Backend.contactsLoad()]);
+    if (smsResult.status === 'fulfilled') { CL.smsError = ''; await clApplySms(smsResult.value); }
+    else { CL.smsError = String(smsResult.reason?.message || smsResult.reason || 'SMS inbox could not be loaded'); CL.smsRows = []; clSmsPaint(); }
+    if (contactsResult.status === 'fulfilled') { CL.contactsError = ''; await clApplyContacts(contactsResult.value); }
+    else { CL.contactsError = String(contactsResult.reason?.message || contactsResult.reason || 'Contacts could not be loaded'); CL.contacts = []; }
+    const hint = $('clContactHint');
+    if (hint) hint.textContent = 'Synced contacts: ' + CL.contacts.length + (CL.contactsError ? ' · Contact sync unavailable: ' + CL.contactsError : ' · choose a number or type it manually.');
   }
   // live updates: the page repaints the moment the phone writes a log or a status check-in
   function clWatch() {
@@ -1771,6 +1813,7 @@ const NIR8Backend={
         (status) => { CL.live = true; after(() => clApplyStatus(status)); },
         () => { CL.live = false; const st = $('clStatus'); if (st) st.textContent = 'Live updates paused, refreshing every minute'; });
     } catch { CL.live = false; }
+    try { if (CL.smsUnsub) CL.smsUnsub(); CL.smsUnsub = NIR8Backend.smsWatch((rows)=>{ CL.smsError=''; CL.chain=CL.chain.then(()=>clApplySms(rows)); },(err)=>{ CL.smsError=String(err?.message||err||'SMS live sync failed'); clSmsPaint(); }); } catch (err) { CL.smsError=String(err?.message||err||'SMS live sync unavailable'); clSmsPaint(); }
   }
   function clOutcome(txt) {
     const t = txt.toLowerCase();
