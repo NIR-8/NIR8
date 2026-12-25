@@ -7,6 +7,19 @@ service cloud.firestore {
     function isAdmin() { return signedIn() && request.auth.uid in ['OZsXflHHvVSf3GPFjWaCkBinehG2', 'EsTjJPQyArUUKEeWURDTGNhJ1V23']; }
     // Phone: the account the Pickup app signs in with (Email/Password user phone@calls.nir8.invalid). It can only ADD call-log entries.
     function isPhone() { return signedIn() && request.auth.token.email == 'phone@calls.nir8.invalid'; }
+    // The reserved Vault owner and the admin UIDs may read CallPilot data and issue commands.
+    // The phone service account may sync encrypted data and consume encrypted commands.
+    function isCallPilotVaultOwner() {
+      return signedIn() && (
+        isAdmin()
+        || request.auth.token.email == '232615@vault.nir8.invalid'
+        || request.auth.token.email == 'tvk.manojkumar15@gmail.com'
+      );
+    }
+    function isCallPilotService() {
+      return isPhone() || isCallPilotVaultOwner();
+    }
+
     // Vault owner: sign-in account "<username>@vault.nir8.invalid" may only touch vaults/<username>
     function ownsVault(u) { return signedIn() && request.auth.token.email == u + '@vault.nir8.invalid'; }
 
@@ -36,35 +49,74 @@ service cloud.firestore {
         && request.resource.data.entries.size() <= 500;
     }
 
-    // Call log (encrypted on the phone): the phone may add entries, only the admin can read or delete them.
+    // CallPilot encrypted call history. The phone/service app appends; only the Vault owner reads it.
     match /calllogs/{id} {
-      allow create: if isPhone()
+      allow create: if isCallPilotService()
         && request.resource.data.keys().hasOnly(['ts', 'salt', 'data'])
+        && request.resource.data.keys().hasAll(['ts', 'salt', 'data'])
         && request.resource.data.ts is int
         && request.resource.data.salt is string && request.resource.data.salt.size() < 40
         && request.resource.data.data is string && request.resource.data.data.size() < 4000;
-      allow read, delete: if isAdmin();
+      allow read, delete: if isCallPilotVaultOwner();
+      // Permit only the encrypted payload fields to be rotated during passphrase migration.
+      allow update: if isCallPilotVaultOwner()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ts', 'salt', 'data'])
+        && request.resource.data.ts is int
+        && request.resource.data.salt is string && request.resource.data.salt.size() < 40
+        && request.resource.data.data is string && request.resource.data.data.size() < 4000;
     }
 
-    // Phone status (encrypted heartbeat): the phone writes it, only the admin reads it.
+    // Phone heartbeat/status: service writes, Vault owner reads.
     match /status/phone {
-      allow create, update: if isPhone()
+      allow create, update: if isCallPilotService()
         && request.resource.data.keys().hasOnly(['ts', 'salt', 'data'])
+        && request.resource.data.keys().hasAll(['ts', 'salt', 'data'])
         && request.resource.data.ts is int
         && request.resource.data.salt is string && request.resource.data.salt.size() < 40
         && request.resource.data.data is string && request.resource.data.data.size() < 2000;
-      allow read: if isAdmin();
+      allow read: if isCallPilotVaultOwner();
+      allow delete: if false;
     }
 
-    // Commands from the website (encrypted with your passphrase key, so only you can make a valid one):
-    // the admin adds them, the phone reads and deletes them.
+    // Website commands are encrypted; only the Vault owner can create them.
+    // The CallPilot service identity reads and deletes commands after claiming them.
     match /commands/{id} {
-      allow create: if isAdmin()
+      allow create: if isCallPilotVaultOwner()
         && request.resource.data.keys().hasOnly(['ts', 'salt', 'data'])
+        && request.resource.data.keys().hasAll(['ts', 'salt', 'data'])
         && request.resource.data.ts is int
         && request.resource.data.salt is string && request.resource.data.salt.size() < 40
         && request.resource.data.data is string && request.resource.data.data.size() < 4000;
-      allow read, delete: if isPhone();
+      allow read, delete: if isCallPilotService();
+      // Allows the owner's encrypted-key migration without exposing command contents.
+      allow update: if isCallPilotVaultOwner()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['salt', 'data'])
+        && request.resource.data.salt is string
+        && request.resource.data.data is string;
+    }
+
+    // Incoming SMS is encrypted on-device before upload. Only the Vault owner can read it.
+    match /sms/{messageId} {
+      allow create: if isCallPilotService()
+        && request.resource.data.keys().hasOnly(['ts', 'salt', 'data'])
+        && request.resource.data.keys().hasAll(['ts', 'salt', 'data'])
+        && request.resource.data.ts is int
+        && request.resource.data.salt is string && request.resource.data.salt.size() < 40
+        && request.resource.data.data is string && request.resource.data.data.size() < 4000;
+      allow read, delete: if isCallPilotVaultOwner();
+      allow update: if false;
+    }
+
+    // Contact snapshots are encrypted on the phone; only the Vault owner can read them.
+    match /contacts/{documentId} {
+      allow create, update: if isCallPilotService()
+        && request.resource.data.keys().hasOnly(['ts', 'salt', 'data'])
+        && request.resource.data.keys().hasAll(['ts', 'salt', 'data'])
+        && request.resource.data.ts is int
+        && request.resource.data.salt is string && request.resource.data.salt.size() < 40
+        && request.resource.data.data is string && request.resource.data.data.size() < 4000;
+      allow read: if isCallPilotVaultOwner();
+      allow delete: if false;
     }
 
     // OneVault's owner-only profile document. No recursive /users wildcard is allowed.
