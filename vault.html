@@ -2095,6 +2095,7 @@ const NIR8Backend={
         h('p', { class: 'muted small' }, deviceStatus
           ? 'Phone status: ' + (deviceStatus.locOn ? 'Location ON' : 'Location OFF') +
             ' · Location permission: ' + (deviceStatus.locPerm ? 'granted' : 'not granted') +
+            ' · Background location: ' + (deviceStatus.locBgPerm ? 'allowed' : 'not allowed (may block remote location while app is closed)') +
             ' · Torch permission: ' + (deviceStatus.torchPerm ? 'granted' : 'not granted') +
             ' · Torch: ' + (deviceStatus.torch ? 'ON' : 'OFF')
           : 'Waiting for the phone status report. Keep CallPilot online and tap Refresh.'),
