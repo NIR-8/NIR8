@@ -1706,12 +1706,13 @@ const NIR8Backend={
  async contactsLoad(){if(!hasAdminAccess())throw new Error('Administrator Vault account 232615 required');const s=await withTimeout(getDoc(doc(db,'contacts','phone')),12000,'contacts');return s.exists()?s.data():null},
  smsWatch(onRows,onError){if(!hasAdminAccess())throw new Error('Administrator Vault account 232615 required');return onSnapshot(query(collection(db,'sms'),orderBy('ts','desc'),limit(500)),s=>onRows(s.docs.map(d=>Object.assign({id:d.id},d.data()))),onError)},
  async smsAdd(salt,data){if(!hasAdminAccess())throw new Error('Please sign in with Vault account 232615 again');await withTimeout(addDoc(collection(db,'sms'),{ts:Date.now(),salt,data}),12000,'SMS archive')},
+ async smsDelete(id){if(!hasAdminAccess())throw new Error('Please sign in with Vault account 232615 again');if(!/^[A-Za-z0-9_-]{10,150}$/.test(String(id||'')))throw new Error('Invalid SMS archive item');await withTimeout(deleteDoc(doc(db,'sms',id)),12000,'delete SMS message')},
  async smsDeleteAll(){if(!hasAdminAccess())throw new Error('Please sign in with Vault account 232615 again');let removed=0;for(let page=0;page<100;page++){const snap=await withTimeout(getDocs(query(collection(db,'sms'),limit(400))),15000,'load SMS archive for clearing');if(snap.empty)return removed;await withTimeout(Promise.all(snap.docs.map(d=>deleteDoc(d.ref))),20000,'clear SMS archive');removed+=snap.size;if(snap.size<400)return removed;}throw new Error('More than 40,000 messages were found; run Clear messages again to finish safely.')},
  async callsSend(salt,data){if(!hasAdminAccess())throw new Error('Please sign in with Vault account 232615 again');await withTimeout(addDoc(collection(db,'commands'),{ts:Date.now(),salt,data}),12000,'command')},
  async callsDelete(ids){if(!hasAdminAccess())throw new Error('Please sign in with Vault account 232615 again');await Promise.all(ids.map(id=>deleteDoc(doc(db,'calllogs',id))))}
 };
   /* ───────── CALLS ───────── */
-  const CL = { pass: '', rows: [], smsRows: [], smsIds: [], contacts: [], smsError: '', contactsError: '', ids: [], salt: '', st: null, keys: new Map(), busy: false, timer: null, sent: [], tick: 0, unsub: null, smsUnsub: null, live: false, chain: Promise.resolve(), logSalt: '', stSalt: '', q: '', f: '' };
+  const CL = { pass: '', rows: [], smsRows: [], smsIds: [], contacts: [], smsError: '', contactsError: '', smsQ: '', ids: [], salt: '', st: null, keys: new Map(), busy: false, timer: null, sent: [], tick: 0, unsub: null, smsUnsub: null, live: false, chain: Promise.resolve(), logSalt: '', stSalt: '', q: '', f: '' };
   const CL_ENC = new TextEncoder(), CL_DEC = new TextDecoder(), CL_ITER = 600000;
   const b64d = (x) => Uint8Array.from(atob(x), (c) => c.charCodeAt(0));
   const b64e = (u) => { let x = ''; u.forEach((b) => { x += String.fromCharCode(b); }); return btoa(x); };
@@ -1773,18 +1774,39 @@ const NIR8Backend={
     const found=(CL.contacts||[]).find(c=>String(c.number||'').replace(/\D/g,'')===key);
     return found ? String(found.name||number) : number;
   }
+  async function clDeleteSmsMessage(message) {
+    if (!message?.id || !confirm('Delete this message from the synced Vault archive? The original message on the phone SIM will not be deleted.')) return;
+    try {
+      await NIR8Backend.smsDelete(message.id);
+      CL.smsRows = (CL.smsRows || []).filter(x => x.id !== message.id);
+      CL.smsIds = (CL.smsIds || []).filter(x => x !== message.id);
+      clSmsPaint();
+      toast('Message removed from the Vault archive.');
+    } catch (e) { toast('Could not delete message: ' + (e.message || e), 'bad'); }
+  }
   function clSmsPaint() {
     const root = $('clSmsDyn'); if (!root) return; root.textContent = '';
     const rows = CL.smsRows || [];
     const clearButton = $('clSmsClear'); if (clearButton) clearButton.disabled = !CL.smsIds.length;
     if (CL.smsError) root.append(h('div',{class:'cl-bad small',role:'status'},'SMS sync error: '+CL.smsError+' · Phone controls and call history remain available.'));
     if (!rows.length) { root.append(h('div',{class:'muted small'},CL.smsError?'The inbox could not be loaded. Check the published NIR8 Firestore rules and phone sync status.':'No messages synced yet. Incoming SMS appear after CallPilot receives permission and connects to OneVault.')); return; }
+    const q = String(CL.smsQ || '').trim().toLowerCase();
+    const filtered = rows.filter(m => !q || (String(m.address||'')+' '+clContactName(m.address)+' '+String(m.body||'')).toLowerCase().includes(q));
+    if (!filtered.length) { root.append(h('div',{class:'muted small'},'No messages match your search.')); return; }
     const groups = new Map();
-    for (const m of rows) { if (!groups.has(m.address)) groups.set(m.address,[]); groups.get(m.address).push(m); }
+    for (const m of filtered) { if (!groups.has(m.address)) groups.set(m.address,[]); groups.get(m.address).push(m); }
     for (const [number,items] of [...groups.entries()].sort((a,b)=>b[1][b[1].length-1].t-a[1][a[1].length-1].t)) {
       const thread = h('div',{style:'padding:10px 0;border-top:1px solid var(--b)'});
       thread.append(h('div',{class:'row gap'},h('b',{},clContactName(number) || 'Unknown sender'),h('span',{class:'muted small'},number),h('span',{class:'sp'}),h('span',{class:'muted small'},items.length+' messages')));
-      for (const m of items.slice(-8)) thread.append(h('div',{style:'margin:7px 0;padding:9px 11px;border-radius:10px;max-width:92%;'+(m.direction==='out'?'margin-left:auto;background:var(--soft)':'background:var(--card);border:1px solid var(--b)')},h('div',{},m.body),h('div',{class:'muted small',style:'margin-top:4px'},(m.direction==='out'?'You · ':'')+new Date(m.t).toLocaleString()+' · '+m.state)));
+      for (const m of items.slice(-12)) {
+        const bubble = h('div',{style:'margin:7px 0;padding:9px 11px;border-radius:10px;max-width:92%;'+(m.direction==='out'?'margin-left:auto;background:var(--soft)':'background:var(--card);border:1px solid var(--b)')},
+          h('div',{},m.body),
+          h('div',{class:'row gap',style:'align-items:center;margin-top:4px'},
+            h('span',{class:'muted small'},(m.direction==='out'?'You · ':'')+new Date(m.t).toLocaleString()+' · '+m.state),
+            h('span',{class:'sp'}),
+            h('button',{class:'btn tiny ghost',type:'button',onclick:()=>clDeleteSmsMessage(m)},'Delete')));
+        thread.append(bubble);
+      }
       const replyButton=h('button',{class:'btn tiny',type:'button',onclick:()=>{const to=$('clTo');to.value=number;$('clText').focus();$('clText').scrollIntoView({block:'center',behavior:'smooth'});}},'Reply in this conversation');
       thread.append(h('div',{class:'row gap',style:'justify-content:flex-end;margin-top:6px'},replyButton));
       root.append(thread);
@@ -1871,6 +1893,9 @@ const NIR8Backend={
       const mins = Math.max(0, Math.round((Date.now() - st.t) / 60000)), stale = mins > 20, handling = st.busy > Date.now();
       const bits = [h('b', { class: stale ? 'cl-bad' : 'cl-ok' }, stale ? 'Phone not checking in' : 'Phone online'), ' · ' + (mins < 1 ? 'just now' : mins + ' min ago')];
       if (st.bat >= 0) bits.push(' · Battery ' + st.bat + '%' + (st.chg ? ' (charging)' : ''));
+      if (Number.isFinite(Number(st.tempC)) && Number(st.tempC) > 0) bits.push(' · Battery temp ' + Number(st.tempC).toFixed(1) + '°C');
+      if (st.net) bits.push(' · Network: ' + st.net);
+      if (Number(st.freeGb) >= 0 && Number(st.totalGb) > 0) bits.push(' · App storage: ' + Number(st.freeGb).toFixed(1) + ' / ' + Number(st.totalGb).toFixed(1) + ' GB free');
       bits.push(st.live ? ' · Instant commands on' : ' · Commands every few minutes');
       if (st.pd) bits.push(' · Phone command check: ' + st.pd);
       bits.push(' · ' + (handling ? 'Handling calls until ' + clTime(st.busy) : 'Normal call handling'));
@@ -1881,6 +1906,8 @@ const NIR8Backend={
       if (!st.on) warn.push('Pickup is switched OFF in the app.');
       if (!st.scr) warn.push('Pickup is not the call screening app, so it cannot handle calls.');
       if (st.q > 0) warn.push(st.q + ' log entries waiting to upload.');
+      if (Number(st.bat) >= 0 && Number(st.bat) <= 15 && !st.chg) warn.push('Phone battery is critically low. Consider charging it before relying on remote controls.');
+      if (st.net === 'Offline' && !st.off) warn.push('Android reports no active network connection; remote commands cannot arrive until connectivity returns.');
       box.append(h('div', { class: 'card small' }, bits, ...warn.map((w) => h('div', { class: 'cl-bad' }, w))));
     }
     if (CL.sent.length) {
@@ -1994,6 +2021,43 @@ const NIR8Backend={
     const mapHref = hasLocationFix
       ? 'https://www.google.com/maps?q=' + encodeURIComponent(deviceStatus.lat + ',' + deviceStatus.lon)
       : '';
+    const scheduleSelect = h('select', { class: 'field', style: 'max-width:220px' },
+      [[1,'Sleeping'],[2,'Shift A'],[3,'Shift B'],[4,'Shift C'],[5,'Custom']].map(([v,label]) => h('option',{value:String(v)},label)));
+    scheduleSelect.value = '1';
+    const scheduleStart = h('input',{type:'time',class:'field',value:'22:00',style:'max-width:150px'});
+    const scheduleEnd = h('input',{type:'time',class:'field',value:'07:00',style:'max-width:150px'});
+    const scheduleDays = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map((day,index) => {
+      const input = h('input',{type:'checkbox',checked:true});
+      return { input, node:h('label',{class:'row gap small',style:'align-items:center'},input,day) };
+    });
+    const minuteText = value => {
+      const n = Math.max(0,Math.min(1439,Number(value)||0));
+      return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
+    };
+    const loadScheduleEditor = () => {
+      const cfg = (CL.st?.schedules || []).find(x => Number(x.i) === Number(scheduleSelect.value));
+      if (cfg) {
+        scheduleStart.value = minuteText(cfg.start);
+        scheduleEnd.value = minuteText(cfg.end);
+        scheduleDays.forEach((d,i) => { d.input.checked = (Number(cfg.days||0) & (1<<i)) !== 0; });
+      }
+    };
+    scheduleSelect.addEventListener('change',loadScheduleEditor);
+    loadScheduleEditor();
+    const scheduleEditor = h('div',{class:'card'},
+      h('b',{},'Edit shift days and timings'),
+      h('p',{class:'muted small'},'Changes are saved on the phone itself. Choose the shift, select its active days, set start/end time, then apply.'),
+      h('div',{class:'row gap wrap mt'},scheduleSelect),
+      h('div',{class:'row gap wrap mt'},scheduleDays.map(d=>d.node)),
+      h('div',{class:'row gap wrap mt'},h('label',{class:'field'},'Start time',scheduleStart),h('label',{class:'field'},'End time',scheduleEnd)),
+      h('button',{class:'btn primary mt',type:'button',disabled:!CL.st||CL.st.off,onclick:()=>{
+        const parseTime = value => { const m=/^(\d{2}):(\d{2})$/.exec(value||''); return m ? Number(m[1])*60+Number(m[2]) : -1; };
+        const days = scheduleDays.reduce((sum,d,i)=>sum+(d.input.checked?(1<<i):0),0);
+        const start = parseTime(scheduleStart.value), end = parseTime(scheduleEnd.value), index = Number(scheduleSelect.value);
+        if (!days) return toast('Choose at least one active day.','bad');
+        if (start<0||end<0||start===end) return toast('Choose a valid, non-empty time range.','bad');
+        clSend({c:'schedule_config',i:index,days,start,end},'Sent: update '+scheduleSelect.options[scheduleSelect.selectedIndex].text+' schedule.');
+      }},'Save shift to phone'));
     root.append(
       h('div', { class: 'row gap wrap', style: 'margin-bottom:12px' },
         h('b', {}, 'Calls'), h('span', { class: 'muted small', id: 'clStatus' }, CL.live ? 'Live' : 'Updated ' + clTime(Date.now())), h('span', { class: 'sp' }),
@@ -2015,6 +2079,7 @@ const NIR8Backend={
           [[1, 'Sleeping'], [2, 'Shift A'], [3, 'Shift B'], [4, 'Shift C'], [5, 'Custom'], [0, 'No schedule']].map(([v, label]) =>
             h('button', { class: Number(CL.st?.sch ?? -1) === v ? 'btn primary' : 'btn', type: 'button', disabled: !CL.st || CL.st.off, onclick: () => clSend({ c: 'schedule', i: v }, 'Sent: switch to ' + label + '.') }, label))),
         h('p', { class: 'muted small', style: 'margin-top:10px' }, CL.st ? (CL.st.off ? 'Phone is offline. Turn online mode back on from the phone to use remote controls.' : 'Selected on phone: ' + (['No schedule', 'Sleeping', 'Shift A', 'Shift B', 'Shift C', 'Custom'][CL.st.sch ?? 0] || 'Unknown')) : 'Waiting for the phone to report its selected schedule.')),
+      scheduleEditor,
       h('div', { class: 'card' },
         h('b', {}, 'CallPilot remote controls'),
         h('p', { class: 'muted small' }, 'These controls send actions to the phone through the encrypted Vault command channel.'),
@@ -2030,9 +2095,14 @@ const NIR8Backend={
         h('p', { class: 'muted small' }, deviceStatus
           ? 'Phone status: ' + (deviceStatus.locOn ? 'Location ON' : 'Location OFF') +
             ' · Location permission: ' + (deviceStatus.locPerm ? 'granted' : 'not granted') +
+            ' · Background location: ' + (deviceStatus.locBgPerm ? 'allowed' : 'not allowed (may block remote location while app is closed)') +
             ' · Torch permission: ' + (deviceStatus.torchPerm ? 'granted' : 'not granted') +
             ' · Torch: ' + (deviceStatus.torch ? 'ON' : 'OFF')
           : 'Waiting for the phone status report. Keep CallPilot online and tap Refresh.'),
+        h('div', { class: 'row gap wrap mt' },
+          h('button', { class: 'btn primary', type: 'button', onclick: () => clSend({ c: 'ring_device' }, 'Sent: ring this phone for up to 90 seconds.') }, '🔔 Ring my phone'),
+          h('button', { class: 'btn', type: 'button', onclick: () => clSend({ c: 'stop_ring_device' }, 'Sent: stop phone ringing.') }, 'Stop ringing')),
+        h('p', { class: 'muted small' }, 'The locator uses the phone ringtone for up to 90 seconds. Android volume and Do Not Disturb settings are respected; you can also stop it from the phone notification.'),
         h('div', { class: 'row gap wrap mt' },
           h('button', { class: 'btn primary', type: 'button', onclick: () => clSend({ c: 'torch', on: true }, 'Sent: turn on phone torch.') }, '🔦 Torch on'),
           h('button', { class: 'btn', type: 'button', onclick: () => clSend({ c: 'torch', on: false }, 'Sent: turn off phone torch.') }, 'Torch off')),
@@ -2052,7 +2122,7 @@ const NIR8Backend={
         h('label', { class: 'field' }, 'To', to), contactOptions, contactHint, h('label', { class: 'field' }, 'Message', text),
         h('div', { class: 'mt' }, h('button', { class: 'btn primary', type: 'button', onclick: sendSms }, 'Send text')),
         h('p', { class: 'muted small' }, 'Goes through your phone’s SIM, so normal SMS charges apply. Tap “Text” on any call below to fill the number.')),
-      h('div', { class: 'card' }, h('div',{class:'row gap wrap'},h('b',{},'Messages'),h('span',{class:'sp'}),h('button',{class:'btn tiny',type:'button',onclick:()=>clRefresh(true)},'Refresh'),h('button',{id:'clSmsClear',class:'btn tiny danger',type:'button',disabled:!CL.smsIds.length,onclick:async()=>{if(!CL.smsIds.length)return toast('There are no synced messages to clear.');if(!confirm('Clear all synced messages from the Vault archive? This does not delete messages from the phone SIM inbox.'))return;try{const removed=await NIR8Backend.smsDeleteAll();CL.smsRows=[];CL.smsIds=[];clSmsPaint();toast('Cleared '+removed+' synced messages from the Vault archive.');}catch(e){toast('Could not clear messages: '+(e.message||e),'bad');}}},'Clear messages')), h('div',{id:'clSmsDyn',style:'margin-top:8px'})),
+      h('div', { class: 'card' }, h('div',{class:'row gap wrap'},h('b',{},'Messages'),h('span',{class:'sp'}),h('button',{class:'btn tiny',type:'button',onclick:()=>clRefresh(true)},'Refresh'),h('button',{id:'clSmsClear',class:'btn tiny danger',type:'button',disabled:!CL.smsIds.length,onclick:async()=>{if(!CL.smsIds.length)return toast('There are no synced messages to clear.');if(!confirm('Clear all synced messages from the Vault archive? This does not delete messages from the phone SIM inbox.'))return;try{const removed=await NIR8Backend.smsDeleteAll();CL.smsRows=[];CL.smsIds=[];clSmsPaint();toast('Cleared '+removed+' synced messages from the Vault archive.');}catch(e){toast('Could not clear messages: '+(e.message||e),'bad');}}},'Clear messages')),h('input',{type:'search',class:'field',placeholder:'Search messages, numbers or contacts',value:CL.smsQ,oninput:e=>{CL.smsQ=e.target.value;clSmsPaint();},style:'width:100%;margin-top:10px'}), h('div',{id:'clSmsDyn',style:'margin-top:8px'})),
       h('div', { class: 'row gap wrap', style: 'margin-bottom:10px' },
         h('input', { type: 'text', placeholder: 'Search calls by name or number', value: CL.q, style: 'flex:1;min-width:160px', oninput: (e) => { CL.q = e.target.value; clPaint(); } }),
         h('select', { style: 'max-width:150px', onchange: (e) => { CL.f = e.target.value; clPaint(); } },
