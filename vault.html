@@ -1893,6 +1893,9 @@ const NIR8Backend={
       const mins = Math.max(0, Math.round((Date.now() - st.t) / 60000)), stale = mins > 20, handling = st.busy > Date.now();
       const bits = [h('b', { class: stale ? 'cl-bad' : 'cl-ok' }, stale ? 'Phone not checking in' : 'Phone online'), ' · ' + (mins < 1 ? 'just now' : mins + ' min ago')];
       if (st.bat >= 0) bits.push(' · Battery ' + st.bat + '%' + (st.chg ? ' (charging)' : ''));
+      if (Number.isFinite(Number(st.tempC)) && Number(st.tempC) > 0) bits.push(' · Battery temp ' + Number(st.tempC).toFixed(1) + '°C');
+      if (st.net) bits.push(' · Network: ' + st.net);
+      if (Number(st.freeGb) >= 0 && Number(st.totalGb) > 0) bits.push(' · App storage: ' + Number(st.freeGb).toFixed(1) + ' / ' + Number(st.totalGb).toFixed(1) + ' GB free');
       bits.push(st.live ? ' · Instant commands on' : ' · Commands every few minutes');
       if (st.pd) bits.push(' · Phone command check: ' + st.pd);
       bits.push(' · ' + (handling ? 'Handling calls until ' + clTime(st.busy) : 'Normal call handling'));
@@ -1903,6 +1906,8 @@ const NIR8Backend={
       if (!st.on) warn.push('Pickup is switched OFF in the app.');
       if (!st.scr) warn.push('Pickup is not the call screening app, so it cannot handle calls.');
       if (st.q > 0) warn.push(st.q + ' log entries waiting to upload.');
+      if (Number(st.bat) >= 0 && Number(st.bat) <= 15 && !st.chg) warn.push('Phone battery is critically low. Consider charging it before relying on remote controls.');
+      if (st.net === 'Offline' && !st.off) warn.push('Android reports no active network connection; remote commands cannot arrive until connectivity returns.');
       box.append(h('div', { class: 'card small' }, bits, ...warn.map((w) => h('div', { class: 'cl-bad' }, w))));
     }
     if (CL.sent.length) {
