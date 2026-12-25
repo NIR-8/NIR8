@@ -1691,7 +1691,7 @@ window.delAcct=async()=>{
 };
 
 const S={tab:'calls'};
-function h(tag,attrs,...children){const e=document.createElement(tag);for(const [k,v] of Object.entries(attrs||{})){if(k==='class')e.className=v;else if(k==='style')e.style.cssText=v;else if(k.startsWith('on')&&typeof v==='function')e.addEventListener(k.slice(2),v);else if(v!==undefined&&v!==null)e.setAttribute(k,v)}for(const c of children.flat()){if(c===null||c===undefined)continue;e.append(c instanceof Node?c:document.createTextNode(String(c)))}return e}
+function h(tag,attrs,...children){const e=document.createElement(tag);const booleanAttrs=new Set(['disabled','checked','selected','multiple','required','readonly','autofocus','hidden','open','controls','loop','muted','novalidate']);for(const [k,v] of Object.entries(attrs||{})){if(k==='class')e.className=v;else if(k==='style')e.style.cssText=v;else if(k.startsWith('on')&&typeof v==='function')e.addEventListener(k.slice(2),v);else if(booleanAttrs.has(k.toLowerCase())){if(v)e.setAttribute(k,'');}else if(v!==undefined&&v!==null)e.setAttribute(k,String(v))}for(const c of children.flat()){if(c===null||c===undefined)continue;e.append(c instanceof Node?c:document.createTextNode(String(c)))}return e}
 
 function renderTab(){const root=$('callsRoot');root.textContent='';renderCalls(root)}
 
@@ -1929,6 +1929,13 @@ const NIR8Backend={
       if (await clSend({ c: 'sms', to: n, text: t }, 'Sent: text to ' + n + '.')) text.value = '';
     };
 
+    const deviceStatus = CL.st;
+    const hasLocationFix = !!(deviceStatus && deviceStatus.lat !== null && deviceStatus.lat !== undefined &&
+      deviceStatus.lon !== null && deviceStatus.lon !== undefined &&
+      Number.isFinite(Number(deviceStatus.lat)) && Number.isFinite(Number(deviceStatus.lon)));
+    const mapHref = hasLocationFix
+      ? 'https://www.google.com/maps?q=' + encodeURIComponent(deviceStatus.lat + ',' + deviceStatus.lon)
+      : '';
     root.append(
       h('div', { class: 'row gap wrap', style: 'margin-bottom:12px' },
         h('b', {}, 'Calls'), h('span', { class: 'muted small', id: 'clStatus' }, CL.live ? 'Live' : 'Updated ' + clTime(Date.now())), h('span', { class: 'sp' }),
@@ -1960,6 +1967,27 @@ const NIR8Backend={
           [['normal', 'Normal'], ['vibrate', 'Vibrate'], ['silent', 'Silent']].map(([m, l]) => h('button', { class: 'btn', type: 'button', onclick: () => clSend({ c: 'ringer', mode: m }, 'Sent: ringer ' + m + '.') }, l))),
         h('div', { class: 'muted small', style: 'margin-top:12px' }, 'Offline mode stops the phone listening to this website, so it can only be turned back off on the phone (widget, quick-settings tile or the app).'),
         h('div', { class: 'mt' }, h('button', { class: 'btn danger', type: 'button', onclick: () => { if (confirm('Switch Pickup offline?\n\nThe phone will stop listening to this website. You must turn offline mode off on the phone itself.')) clSend({ c: 'offline' }, 'Sent: go offline.'); } }, 'Go offline'))),
+      h('div', { class: 'card' },
+        h('b', {}, 'Find my device & phone controls'),
+        h('p', { class: 'muted small' }, deviceStatus
+          ? 'Phone status: ' + (deviceStatus.locOn ? 'Location ON' : 'Location OFF') +
+            ' · Location permission: ' + (deviceStatus.locPerm ? 'granted' : 'not granted') +
+            ' · Torch: ' + (deviceStatus.torch ? 'ON' : 'OFF')
+          : 'Waiting for the phone status report. Keep CallPilot online and tap Refresh.'),
+        h('div', { class: 'row gap wrap mt' },
+          h('button', { class: 'btn primary', type: 'button', onclick: () => clSend({ c: 'torch', on: true }, 'Sent: turn on phone torch.') }, '🔦 Torch on'),
+          h('button', { class: 'btn', type: 'button', onclick: () => clSend({ c: 'torch', on: false }, 'Sent: turn off phone torch.') }, 'Torch off')),
+        h('div', { class: 'row gap wrap mt' },
+          h('button', { class: 'btn primary', type: 'button', onclick: () => clSend({ c: 'location_find' }, 'Sent: find my device and request its location.') }, '📍 Find my device'),
+          h('button', { class: 'btn', type: 'button', onclick: () => clSend({ c: 'location_settings', mode: 'on' }, 'Sent: ask phone to open Location settings.') }, 'Turn location on'),
+          h('button', { class: 'btn', type: 'button', onclick: () => clSend({ c: 'location_settings', mode: 'off' }, 'Sent: ask phone to open Location settings.') }, 'Turn location off')),
+        hasLocationFix
+          ? h('div', { class: 'mt' },
+              h('a', { href: mapHref, target: '_blank', rel: 'noopener noreferrer', class: 'btn tiny' }, 'Open last reported location in Maps'),
+              h('p', { class: 'muted small' }, 'Last location update: ' + (deviceStatus.lt ? new Date(deviceStatus.lt).toLocaleString() : 'time unavailable') +
+                '. This is the last location reported by the phone, not necessarily its live position.'))
+          : h('p', { class: 'muted small mt' }, 'No location coordinates reported yet. Find my device requests a fresh fix; Android may need Location enabled and CallPilot location permission.'),
+        h('p', { class: 'muted small' }, 'Android does not allow websites to silently switch the system Location setting. The on/off buttons send a phone notification so you can open Settings and confirm the change.')),
       h('div', { class: 'card' },
         h('b', {}, 'Send a text from your phone'),
         h('label', { class: 'field' }, 'To', to), h('label', { class: 'field' }, 'Message', text),
