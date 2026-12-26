@@ -30,7 +30,7 @@ Do not restore Worker APK uploads or add another public APK mirror.
 - The main-branch build passed and the stable signing-certificate verification step succeeded.
 - The release workflow published the signed APK to GitHub Releases only.
 - Encrypted contact, SMS and phone-status sync limits and diagnostics were updated.
-- The next updater change removes the legacy Worker lookup; older versions remain compatible through the 404 shim.
+- The updater's GitHub-only lookup change is merged to main; the next main release will include it. Older installed versions remain compatible through the Worker 404 fallback.
 
 ## OneVault
 
