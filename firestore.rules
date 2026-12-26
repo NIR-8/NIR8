@@ -49,6 +49,19 @@ service cloud.firestore {
         && request.resource.data.entries.size() <= 500;
     }
 
+    // Cross-device Vault session revocation. Only the matching Vault owner (or
+    // the reserved administrator for account 232615) can read or advance its epoch.
+    match /sessionControls/{u} {
+      allow read: if ownsVault(u) || (u == '232615' && isAdmin());
+      allow create, update: if (ownsVault(u) || (u == '232615' && isAdmin()))
+        && request.resource.data.keys().hasOnly(['epoch', 'updatedAt'])
+        && request.resource.data.keys().hasAll(['epoch', 'updatedAt'])
+        && request.resource.data.epoch is int
+        && request.resource.data.epoch >= 0
+        && request.resource.data.updatedAt is int;
+      allow delete: if false;
+    }
+
     // CallPilot encrypted call history. The phone/service app appends; only the Vault owner reads it.
     match /calllogs/{id} {
       allow create: if isCallPilotService()
