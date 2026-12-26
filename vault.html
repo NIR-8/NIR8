@@ -1170,9 +1170,10 @@ window.login=async()=>{
 };
 
 // ── LOGOUT ────────────────────────────────────────────────
-// Lock immediately when the document is being closed or navigated away.
-// pagehide is preferred to beforeunload for mobile browsers and BFCache compatibility.
-window.addEventListener('pagehide',()=>{try{window.logout();}catch(e){U=null;KEY=null;stopLock();clLock();}}, {capture:true});
+// Closing or navigating away from the browser is NOT a logout.
+// Firebase Auth uses browserLocalPersistence and the remembered Vault key
+// stays in IndexedDB so the same browser can restore the unlocked session.
+// Only the explicit Lock button / logout() clears the remembered session.
 
 window.logout=()=>{
   if(unsub){unsub();unsub=null;} stopLock(); clLock();
