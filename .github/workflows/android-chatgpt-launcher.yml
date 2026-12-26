@@ -1,7 +1,7 @@
 name: Android launcher build
 on:
   push:
-    branches: [auto/chatgpt-launcher-android]
+    branches: [main]
     paths:
       - 'android/chatgpt-launcher/**'
       - '.github/workflows/android-chatgpt-launcher.yml'
@@ -12,12 +12,12 @@ on:
       - '.github/workflows/android-chatgpt-launcher.yml'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: android/chatgpt-launcher
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -32,8 +32,9 @@ jobs:
           gradle-version: 8.11.1
       - name: Install Android SDK
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
-      - name: Build debug APK
-        run: gradle assembleDebug
+      - name: Run tests, lint and build
+        working-directory: android/chatgpt-launcher
+        run: gradle testDebugUnitTest lintDebug assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: nir8-ai-launcher-debug
