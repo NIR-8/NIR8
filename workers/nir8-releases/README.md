@@ -1,36 +1,13 @@
-# NIR8 public Android release feed
+# NIR8 release compatibility Worker
 
-This Worker provides a public, artifact-only update channel so Android apps can continue checking for signed APKs if their source repositories become private.
+This Worker is **not an APK distribution service**. GitHub Releases is the only supported release and download source for NIR8 Android apps.
 
-## Public endpoints
+Legacy MedTime and CallPilot versions first request `/medtime/latest.json` or `/call-pilot/latest.json`. These endpoints intentionally return HTTP 404 so those versions use their built-in GitHub Releases fallback. Legacy APK download and upload routes are disabled.
 
-- `GET /{app}/latest.json` — current release manifest.
-- `GET /{app}/{version}.apk` — immutable APK download.
-- `GET /health` — service health response.
+- `GET /health`: health check
+- `GET /medtime/latest.json`, `GET /call-pilot/latest.json`: HTTP 404; legacy clients fall back to GitHub Releases
+- `GET /{app}/{version}.apk`: HTTP 404
+- `PUT /upload/{app}/{version}`: HTTP 410
+- No KV/R2 binding is required; previously stored feed objects are not served or deleted.
 
-Currently enabled app identifiers: `medtime` and `call-pilot`.
-
-## Upload trust
-
-Main-branch GitHub Actions release jobs obtain a short-lived GitHub OIDC token with audience `nir8-release-upload`. The Worker verifies the token signature using GitHub's published JWKS and checks the issuer, audience, repository, `refs/heads/main`, push event, and exact workflow path for the requested app. No long-lived upload credential is stored in a GitHub repository.
-
-Only public APK bytes and non-sensitive release metadata are stored. The upload includes version, Android versionCode, UTC release date, and SHA-256 digest. Uploads are limited to 20 MiB.
-
-## Storage and consistency
-
-APK files use immutable versioned keys in the `NIR8_RELEASE_DISTRIBUTION` Workers KV namespace. The latest manifest is a separate pointer. KV is eventually consistent, so a newly published manifest may take time to appear at every edge; clients retry on their normal update-check interval. GitHub Releases remain a fallback during migration.
-
-## Security and release policy
-
-- Never upload user data, logs, database exports, keystore files, or secrets.
-- Only stable-signed APKs with verified signing continuity should be published.
-- RoadWave and OneVault are intentionally not enabled in the Worker until their signing continuity is verified.
-- OneVault's latest published APK is explicitly debug-signed. The latest main build showed the stable-keystore secrets empty and skipped the stable release job; do not publish it to this feed until a stable key is configured and compatibility with installed copies is confirmed.
-- RoadWave's Gradle config signs with `app/debug.keystore` using the default Android debug credentials, and that keystore is tracked in the public repository. Treat that signing key as compromised; do not publish RoadWave to this feed or make the repository private until a safe migration plan is approved.
-- Public download URLs are intentionally unauthenticated; the upload endpoint is OIDC-protected.
-- The feed supports update checks and downloads; Android still requires user approval to install sideloaded APKs. It does not provide silent installation.
-- Keep source repositories public until every app updater and signed distribution path has been verified.
-
-## Deploy
-
-Use Wrangler with this directory's `wrangler.jsonc`. The production Worker is `nir8-releases` on the account's workers.dev subdomain. Do not create a second KV namespace; keep the existing namespace binding ID in the config.
+Keep this small compatibility shim deployed until the installed app population has moved to GitHub-only update checks.
