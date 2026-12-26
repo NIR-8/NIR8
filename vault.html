@@ -612,6 +612,7 @@ select.sel option{background:#0e0e1c}
         <span class="utag" id="utag" onclick="toggleUMenu()" title="Account menu"></span>
         <div class="umenu" id="umenu">
           <button onclick="closeUMenu();openChangePw()">🔑 Change Password</button>
+          <button class="danger" onclick="closeUMenu();logoutEverywhere()">↗ Logout everywhere</button>
           <button class="danger" onclick="closeUMenu();openDelAcct()">🗑 Delete Account</button>
         </div>
       </div>
@@ -916,9 +917,18 @@ window.$  = $; // expose for inline onclick
 
 // ── STATE ────────────────────────────────────────────────
 let U=null, KEY=null, unsub=null, cached=[], activeCat='all', editId=null, editOrigPw=null, delId=null;
+let sessionGuardUnsub=null, SESSION_EPOCH=0;
 const VAULT_KEY_DB='nir8_vault_secure_session', VAULT_KEY_STORE='sessions';
 function openSessionDb(){return new Promise((resolve,reject)=>{const q=indexedDB.open(VAULT_KEY_DB,1);q.onupgradeneeded=()=>q.result.createObjectStore(VAULT_KEY_STORE);q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);});}
-async function saveRememberedSession(username,key){const dbi=await openSessionDb();await new Promise((resolve,reject)=>{const tx=dbi.transaction(VAULT_KEY_STORE,'readwrite');tx.objectStore(VAULT_KEY_STORE).put({username,key},'active');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});dbi.close();}
+async function saveRememberedSession(username,key,sessionEpoch=0){const dbi=await openSessionDb();await new Promise((resolve,reject)=>{const tx=dbi.transaction(VAULT_KEY_STORE,'readwrite');tx.objectStore(VAULT_KEY_STORE).put({username,key,sessionEpoch},'active');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});dbi.close();}
+function watchSessionGuard(username,expectedEpoch){
+  if(sessionGuardUnsub){sessionGuardUnsub();sessionGuardUnsub=null;}
+  SESSION_EPOCH=Number(expectedEpoch)||0;
+  sessionGuardUnsub=onSnapshot(doc(db,'sessionControls',username),snap=>{
+    const current=Number(snap.exists()?(snap.data().epoch||0):0);
+    if(current!==SESSION_EPOCH){window.logout('Vault session ended from another device.');}
+  },err=>console.warn('Vault session guard unavailable',err));
+}
 async function readRememberedSession(){const dbi=await openSessionDb();const value=await new Promise((resolve,reject)=>{const tx=dbi.transaction(VAULT_KEY_STORE,'readonly');const q=tx.objectStore(VAULT_KEY_STORE).get('active');q.onsuccess=()=>resolve(q.result||null);q.onerror=()=>reject(q.error);});dbi.close();return value;}
 async function clearRememberedSession(){try{const dbi=await openSessionDb();await new Promise((resolve,reject)=>{const tx=dbi.transaction(VAULT_KEY_STORE,'readwrite');tx.objectStore(VAULT_KEY_STORE).delete('active');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});dbi.close();}catch(e){console.warn('Could not clear remembered Vault key',e);}}
 
@@ -1161,7 +1171,10 @@ window.login=async()=>{
   catch{await signOut(auth);return toast('Wrong username or password');}
   if(!data.authBound){try{await fsSet(u,{...data,authBound:true,updatedAt:Date.now()});}catch(be){console.error('could not mark vault',be);}}
   U=u;KEY=key;CL.pass=(u===VAULT_ID?p:'');CL.keys.clear();$('lPass').value='';$('utag').textContent=u;$('callsBtn').style.display=(u===VAULT_ID?'':'none');$('userAccountWrap').style.display='';
-  try{await saveRememberedSession(u,key);}catch(se){console.warn('Secure session remember unavailable',se);}
+  let sessionEpoch=0;
+  try{const control=await getDoc(doc(db,'sessionControls',u));sessionEpoch=control.exists()?Number(control.data().epoch||0):0;}catch(se){console.warn('Session control check unavailable',se);}
+  try{await saveRememberedSession(u,key,sessionEpoch);}catch(se){console.warn('Secure session remember unavailable',se);}
+  watchSessionGuard(u,sessionEpoch);
   $('authWrap').style.display='none';$('authThemeBtn').style.display='none';$('vault').classList.add('on');startLock();
   if(unsub)unsub();unsub=onSnapshot(doc(db,'vaults',u),snap=>{if(snap.exists()){cached=snap.data().entries||[];render();}sync('synced');},err=>{console.error(err);sync('error');});
   addMissingSeedUrls();
@@ -1170,12 +1183,12 @@ window.login=async()=>{
 };
 
 // ── LOGOUT ────────────────────────────────────────────────
-// Closing or navigating away from the browser is NOT a logout.
-// Firebase Auth uses browserLocalPersistence and the remembered Vault key
-// stays in IndexedDB so the same browser can restore the unlocked session.
-// Only the explicit Lock button / logout() clears the remembered session.
+// Lock on tab/browser close. This is intentionally a real logout, not merely
+// a hidden-page event; clear the remembered encryption key as well.
+window.addEventListener('pagehide',()=>{try{window.logout();}catch(e){U=null;KEY=null;stopLock();clLock();}}, {capture:true});
 
-window.logout=()=>{
+window.logout=(reason)=>{
+  if(sessionGuardUnsub){sessionGuardUnsub();sessionGuardUnsub=null;}
   if(unsub){unsub();unsub=null;} stopLock(); clLock();
   if(window.__clipT){ clearTimeout(window.__clipT); navigator.clipboard.writeText('').catch(()=>{}); window.__clipT=null; }
   signOut(auth).catch(()=>{});
@@ -1187,7 +1200,22 @@ window.logout=()=>{
   $('vault').classList.remove('on');
   $('authWrap').style.display='';
   $('authThemeBtn').style.display='';
-  go('userLoginScreen'); toast('Session locked 🔒');
+  go('userLoginScreen'); if(reason)toast(reason);else toast('Session locked 🔒');
+};
+
+window.logoutEverywhere=async()=>{
+  if(!U)return;
+  const username=U;
+  if(!confirm('Log out this Vault account from every browser and device? All active sessions will be locked.'))return;
+  try{
+    const ref=doc(db,'sessionControls',username);
+    await runTransaction(db,async tx=>{
+      const snap=await tx.get(ref);
+      const epoch=snap.exists()?Number(snap.data().epoch||0):0;
+      tx.set(ref,{epoch:epoch+1,updatedAt:Date.now()});
+    });
+    window.logout('Logged out of all Vault sessions.');
+  }catch(e){console.error('Logout everywhere failed',e);toast(friendlyErr(e),'bad');}
 };
 
 // ── RENDER ENTRIES ───────────────────────────────────────
@@ -2177,7 +2205,11 @@ async function bootVault(){
     try{
       const data=await fsGet(remembered.username);
       if(data&&await dec(data.verifyToken,remembered.key)==='VAULT_OK'){
-        U=remembered.username;KEY=remembered.key;cached=data.entries||[];CL.pass='';CL.keys.clear();
+        const control=await getDoc(doc(db,'sessionControls',remembered.username));
+        const currentEpoch=control.exists()?Number(control.data().epoch||0):0;
+        if(currentEpoch!==Number(remembered.sessionEpoch||0)){await clearRememberedSession();await signOut(auth);go('userLoginScreen');return;}
+        U=remembered.username;KEY=remembered.key;SESSION_EPOCH=currentEpoch;cached=data.entries||[];CL.pass='';CL.keys.clear();
+        watchSessionGuard(U,currentEpoch);
         $('utag').textContent=U;$('callsBtn').style.display=(U===VAULT_ID?'':'none');
         $('userAccountWrap').style.display='';$('authWrap').style.display='none';$('authThemeBtn').style.display='none';$('vault').classList.add('on');
         startLock();
