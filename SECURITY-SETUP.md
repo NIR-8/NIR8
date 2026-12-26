@@ -23,7 +23,15 @@ Migrating existing vaults (automatic, per vault):
 MedTime stores its medicines, six-day dose history, schedule settings and compressed medicine photos in the authenticated user's own Firestore path:
 `users/{Firebase Auth UID}/apps/medtime/{medicines|history|settings|photos}/{documentId}`.
 
-The matching owner-only rules are now in `firestore.rules` (NIR8 PR #25). **Publish the updated Firestore rules to Firebase project `onekey-5067d`** before expecting MedTime OneVault sync to work. The rules require the signed-in Firebase UID to match the path UID, allow only the four MedTime collections, and limit each JSON payload to 700,000 characters. They do not grant public access.
+The matching owner-only rules are in `firestore.rules`. **Publish the updated Firestore rules to Firebase project `onekey-5067d`** before expecting MedTime OneVault sync to work. The rules require the signed-in Firebase UID to match the path UID, allow only the four MedTime collections, and limit each JSON payload to 700,000 characters. They do not grant public access.
+
+## CallPilot encrypted sync (added)
+CallPilot's phone writes encrypted contact snapshots, incoming SMS and device status to the same `onekey-5067d` Firestore project. The canonical `firestore.rules` now permits:
+- Encrypted contacts: up to 700,000 characters (the Android client also caps the snapshot at 1,500 contacts).
+- Encrypted SMS: up to 12,000 characters.
+- Encrypted phone status: up to 12,000 characters.
+
+These are size-limit changes only. Existing owner/service checks remain in place; no public read or broad wildcard write permission was added. **The merged rules still need to be published to ONEKEY** before CallPilot's HTTP 403 sync errors can be considered resolved.
 
 ## Then
 - Deploy the whole folder (the updated `_headers` adds CSPs for vault/admin).
