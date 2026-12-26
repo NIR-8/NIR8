@@ -815,8 +815,8 @@ import { getFirestore, doc, getDoc, setDoc, deleteDoc, onSnapshot, runTransactio
          collection, query, orderBy, limit, getDocs, addDoc }
   from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { getAuth, setPersistence, browserSessionPersistence, createUserWithEmailAndPassword,
-         signInWithEmailAndPassword, signOut, updatePassword, deleteUser, browserLocalPersistence,
-         reauthenticateWithCredential, EmailAuthProvider, onAuthStateChanged }
+         signInWithEmailAndPassword, signOut, updatePassword, deleteUser,
+         reauthenticateWithCredential, EmailAuthProvider }
   from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 
 // ── FIREBASE CONFIG ──────────────────────────────────────
@@ -834,7 +834,9 @@ const ADMIN_EMAIL='tvk.manojkumar15@gmail.com';
 const VAULT_ID='232615';
 const ADMIN_VAULT_EMAIL=VAULT_ID+'@vault.nir8.invalid';
 function hasAdminAccess(){return !!auth.currentUser && (auth.currentUser.email===ADMIN_EMAIL || auth.currentUser.email===ADMIN_VAULT_EMAIL);}
-setPersistence(auth, browserLocalPersistence).catch(e=>console.warn('Auth persistence unavailable',e));
+// Keep authentication scoped to this browser tab/session. The Vault encryption key is never
+// persisted for automatic unlock after a browser restart.
+setPersistence(auth, browserSessionPersistence).catch(e=>console.warn('Auth persistence unavailable',e));
 
 // ── CRYPTO — AES-256-GCM + PBKDF2 ───────────────────────
 const ENC=new TextEncoder(), DEC=new TextDecoder();
@@ -918,9 +920,6 @@ window.$  = $; // expose for inline onclick
 // ── STATE ────────────────────────────────────────────────
 let U=null, KEY=null, unsub=null, cached=[], activeCat='all', editId=null, editOrigPw=null, delId=null;
 let sessionGuardUnsub=null, SESSION_EPOCH=0;
-const VAULT_KEY_DB='nir8_vault_secure_session', VAULT_KEY_STORE='sessions';
-function openSessionDb(){return new Promise((resolve,reject)=>{const q=indexedDB.open(VAULT_KEY_DB,1);q.onupgradeneeded=()=>q.result.createObjectStore(VAULT_KEY_STORE);q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);});}
-async function saveRememberedSession(username,key,sessionEpoch=0){const dbi=await openSessionDb();await new Promise((resolve,reject)=>{const tx=dbi.transaction(VAULT_KEY_STORE,'readwrite');tx.objectStore(VAULT_KEY_STORE).put({username,key,sessionEpoch},'active');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});dbi.close();}
 function watchSessionGuard(username,expectedEpoch){
   if(sessionGuardUnsub){sessionGuardUnsub();sessionGuardUnsub=null;}
   SESSION_EPOCH=Number(expectedEpoch)||0;
@@ -929,8 +928,6 @@ function watchSessionGuard(username,expectedEpoch){
     if(current!==SESSION_EPOCH){window.logout('Vault session ended from another device.');}
   },err=>console.warn('Vault session guard unavailable',err));
 }
-async function readRememberedSession(){const dbi=await openSessionDb();const value=await new Promise((resolve,reject)=>{const tx=dbi.transaction(VAULT_KEY_STORE,'readonly');const q=tx.objectStore(VAULT_KEY_STORE).get('active');q.onsuccess=()=>resolve(q.result||null);q.onerror=()=>reject(q.error);});dbi.close();return value;}
-async function clearRememberedSession(){try{const dbi=await openSessionDb();await new Promise((resolve,reject)=>{const tx=dbi.transaction(VAULT_KEY_STORE,'readwrite');tx.objectStore(VAULT_KEY_STORE).delete('active');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});dbi.close();}catch(e){console.warn('Could not clear remembered Vault key',e);}}
 
 // ── ACCOUNT MENU (Change Password / Delete Account) ──────
 window.toggleUMenu=()=>{ $('umenu').classList.toggle('on'); };
@@ -1173,7 +1170,6 @@ window.login=async()=>{
   U=u;KEY=key;CL.pass=(u===VAULT_ID?p:'');CL.keys.clear();$('lPass').value='';$('utag').textContent=u;$('callsBtn').style.display=(u===VAULT_ID?'':'none');$('userAccountWrap').style.display='';
   let sessionEpoch=0;
   try{const control=await getDoc(doc(db,'sessionControls',u));sessionEpoch=control.exists()?Number(control.data().epoch||0):0;}catch(se){console.warn('Session control check unavailable',se);}
-  try{await saveRememberedSession(u,key,sessionEpoch);}catch(se){console.warn('Secure session remember unavailable',se);}
   watchSessionGuard(u,sessionEpoch);
   $('authWrap').style.display='none';$('authThemeBtn').style.display='none';$('vault').classList.add('on');startLock();
   if(unsub)unsub();unsub=onSnapshot(doc(db,'vaults',u),snap=>{if(snap.exists()){cached=snap.data().entries||[];render();}sync('synced');},err=>{console.error(err);sync('error');});
@@ -1193,7 +1189,6 @@ window.logout=(reason)=>{
   if(window.__clipT){ clearTimeout(window.__clipT); navigator.clipboard.writeText('').catch(()=>{}); window.__clipT=null; }
   signOut(auth).catch(()=>{});
   U=null;KEY=null;cached=[];
-  clearRememberedSession();
   $('userAccountWrap').style.display='';
   $('callsPane').style.display='none';
   const body=document.querySelector('#vault .vbody');if(body)body.style.display='flex';
@@ -2196,31 +2191,9 @@ window.closeCalls=()=>{
   const body=document.querySelector('#vault .vbody');if(body)body.style.display='flex';
 };
 
-// ── BOOT ─────────────────────────────────────────────────
-async function bootVault(){
-  await new Promise(resolve=>{let stop=onAuthStateChanged(auth,()=>{stop();resolve();});});
-  let remembered=null;
-  try{remembered=await readRememberedSession();}catch(e){console.warn('Remembered session unavailable',e);}
-  if(remembered?.username&&remembered?.key&&auth.currentUser){
-    try{
-      const data=await fsGet(remembered.username);
-      if(data&&await dec(data.verifyToken,remembered.key)==='VAULT_OK'){
-        const control=await getDoc(doc(db,'sessionControls',remembered.username));
-        const currentEpoch=control.exists()?Number(control.data().epoch||0):0;
-        if(currentEpoch!==Number(remembered.sessionEpoch||0)){await clearRememberedSession();await signOut(auth);go('userLoginScreen');return;}
-        U=remembered.username;KEY=remembered.key;SESSION_EPOCH=currentEpoch;cached=data.entries||[];CL.pass='';CL.keys.clear();
-        watchSessionGuard(U,currentEpoch);
-        $('utag').textContent=U;$('callsBtn').style.display=(U===VAULT_ID?'':'none');
-        $('userAccountWrap').style.display='';$('authWrap').style.display='none';$('authThemeBtn').style.display='none';$('vault').classList.add('on');
-        startLock();
-        if(unsub)unsub();unsub=onSnapshot(doc(db,'vaults',U),snap=>{if(snap.exists()){cached=snap.data().entries||[];render();}sync('synced');},err=>{console.error(err);sync('error');});
-        render();addMissingSeedUrls();return;
-      }
-    }catch(e){console.warn('Could not restore remembered Vault session',e);}
-  }
-  go('userLoginScreen');
-}
-bootVault();
+// Never restore an unlocked Vault from a previous browser session.
+// The user must explicitly authenticate again after a tab/browser restart.
+go('userLoginScreen');
 </script>
 </body>
 </html>
