@@ -26,11 +26,11 @@ Do not restore Worker APK uploads or add another public APK mirror.
 
 ## CallPilot
 
-- Latest release: `call-pilot-192`, published 2026-12-26.
+- Latest release: `call-pilot-194`, published 2026-12-26.
 - The main-branch build passed and the stable signing-certificate verification step succeeded.
 - The release workflow published the signed APK to GitHub Releases only.
 - Encrypted contact, SMS and phone-status sync limits and diagnostics were updated.
-- The updater's GitHub-only lookup change is merged to main; the next main release will include it. Older installed versions remain compatible through the Worker 404 fallback.
+- The latest release uses GitHub Releases directly for update checks. Older installed versions remain compatible through the Worker 404 fallback.
 
 ## OneVault
 
