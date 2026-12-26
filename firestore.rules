@@ -86,7 +86,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasAll(['ts', 'salt', 'data'])
         && request.resource.data.ts is int
         && request.resource.data.salt is string && request.resource.data.salt.size() < 40
-        && request.resource.data.data is string && request.resource.data.data.size() < 2000;
+        && request.resource.data.data is string && request.resource.data.data.size() <= 12000;
       allow read: if isCallPilotVaultOwner();
       allow delete: if false;
     }
@@ -115,7 +115,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasAll(['ts', 'salt', 'data'])
         && request.resource.data.ts is int
         && request.resource.data.salt is string && request.resource.data.salt.size() < 40
-        && request.resource.data.data is string && request.resource.data.data.size() < 4000;
+        && request.resource.data.data is string && request.resource.data.data.size() <= 12000;
       allow read, delete: if isCallPilotVaultOwner();
       allow update: if false;
     }
@@ -127,7 +127,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasAll(['ts', 'salt', 'data'])
         && request.resource.data.ts is int
         && request.resource.data.salt is string && request.resource.data.salt.size() < 40
-        && request.resource.data.data is string && request.resource.data.data.size() < 4000;
+        && request.resource.data.data is string && request.resource.data.data.size() <= 700000;
       allow read: if isCallPilotVaultOwner();
       allow delete: if false;
     }
