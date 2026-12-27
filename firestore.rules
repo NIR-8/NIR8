@@ -5,8 +5,8 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     // Admin: the Email/Password account you created in Firebase Authentication.
     function isAdmin() { return signedIn() && request.auth.uid in ['OZsXflHHvVSf3GPFjWaCkBinehG2', 'EsTjJPQyArUUKEeWURDTGNhJ1V23']; }
-    // Phone: the account the Pickup app signs in with (Email/Password user phone@calls.nir8.invalid). It can only ADD call-log entries.
-    function isPhone() { return signedIn() && request.auth.token.email == 'phone@calls.nir8.invalid'; }
+    // Phone: the account the Pickup app signs in with (Email/Password user phone@calls.nir8.in). It can only ADD call-log entries.
+    function isPhone() { return signedIn() && request.auth.token.email == 'phone@calls.nir8.in'; }
     // The reserved Vault owner and the admin UIDs may read CallPilot data and issue commands.
     // The phone service account may sync encrypted data and consume encrypted commands.
     function isCallPilotVaultOwner() {
