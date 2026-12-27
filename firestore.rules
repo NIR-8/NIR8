@@ -70,7 +70,13 @@ service cloud.firestore {
         && request.resource.data.ts is int
         && request.resource.data.salt is string && request.resource.data.salt.size() < 40
         && request.resource.data.data is string && request.resource.data.data.size() < 4000;
-      allow read, delete: if isCallPilotVaultOwner();
+      // The phone service can query/delete only records already older than six days.
+      // It cannot read current call history or delete recent records.
+      allow get: if isCallPilotVaultOwner();
+      allow list: if isCallPilotVaultOwner()
+        || (isPhone() && resource.data.ts < request.time.toMillis() - 518400000);
+      allow delete: if isCallPilotVaultOwner()
+        || (isPhone() && resource.data.ts < request.time.toMillis() - 518400000);
       // Permit only the encrypted payload fields to be rotated during passphrase migration.
       allow update: if isCallPilotVaultOwner()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ts', 'salt', 'data'])
@@ -116,7 +122,12 @@ service cloud.firestore {
         && request.resource.data.ts is int
         && request.resource.data.salt is string && request.resource.data.salt.size() < 40
         && request.resource.data.data is string && request.resource.data.data.size() <= 12000;
-      allow read, delete: if isCallPilotVaultOwner();
+      // The phone service may see only expired SMS document metadata during pruning.
+      allow get: if isCallPilotVaultOwner();
+      allow list: if isCallPilotVaultOwner()
+        || (isPhone() && resource.data.ts < request.time.toMillis() - 518400000);
+      allow delete: if isCallPilotVaultOwner()
+        || (isPhone() && resource.data.ts < request.time.toMillis() - 518400000);
       allow update: if false;
     }
 
