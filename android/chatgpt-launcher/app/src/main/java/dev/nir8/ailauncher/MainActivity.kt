@@ -7,7 +7,9 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -60,6 +62,13 @@ private fun LauncherScreen() {
     var showSettings by remember { mutableStateOf(false) }
     var showSearch by remember { mutableStateOf(false) }
     var webQuery by remember { mutableStateOf("") }
+    val prefs = remember { context.getSharedPreferences("launcher_prefs", Context.MODE_PRIVATE) }
+    var favoritePackages by remember { mutableStateOf(prefs.getStringSet("favorites", mutableSetOf())?.toSet() ?: emptySet()) }
+    val toggleFavorite: (String) -> Unit = { packageName ->
+        val next = if (packageName in favoritePackages) favoritePackages - packageName else favoritePackages + packageName
+        favoritePackages = next
+        prefs.edit().putStringSet("favorites", next.toMutableSet()).apply()
+    }
     var now by remember { mutableStateOf(Date()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -73,6 +82,7 @@ private fun LauncherScreen() {
             .filter { it.activityInfo.packageName != context.packageName }
             .sortedBy { it.loadLabel(context.packageManager).toString().lowercase() }
     }
+    val favoriteApps = apps.filter { it.activityInfo.packageName in favoritePackages }
 
     MaterialTheme(colorScheme = darkColorScheme(
         background = Void, surface = Panel, primary = Cyan,
@@ -150,6 +160,18 @@ private fun LauncherScreen() {
                         QuickAction("ChatGPT", Icons.Default.Chat) { openChatGPT(context) }
                         QuickAction("Search", Icons.Default.Search) { showSearch = true }
                     }
+                    Spacer(Modifier.height(18.dp))
+                    Text("YOUR DOCK", color = Cyan, fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
+                    if (favoriteApps.isEmpty()) {
+                        Text("Open Apps and long-press an app to pin it here.", color = Muted, fontSize = 11.sp,
+                            textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
+                    } else {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                            favoriteApps.take(5).forEach { info ->
+                                AppTile(info) { toggleFavorite(info.activityInfo.packageName) }
+                            }
+                        }
+                    }
                 }
                 Spacer(Modifier.weight(1f))
                 Text("NIR8  •  BUILT FOR YOUR DEVICE", color = Color(0xFF60758D),
@@ -164,13 +186,14 @@ private fun LauncherScreen() {
                         }
                         OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
                             placeholder = { Text("Find an app") }, singleLine = true)
-                        Spacer(Modifier.height(12.dp))
+                        Text("Long-press an app to add or remove it from your dock.", color = Muted, fontSize = 11.sp,
+                            modifier = Modifier.padding(top = 6.dp, bottom = 10.dp))
                         val filtered = apps.filter {
                             it.loadLabel(context.packageManager).toString().contains(query, true)
                         }
                         LazyVerticalGrid(columns = GridCells.Fixed(4), verticalArrangement = Arrangement.spacedBy(18.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(filtered) { info -> AppTile(info) }
+                            items(filtered) { info -> AppTile(info) { toggleFavorite(info.activityInfo.packageName) } }
                         }
                     }
                 }
@@ -217,13 +240,17 @@ private fun QuickAction(label: String, icon: androidx.compose.ui.graphics.vector
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun AppTile(info: ResolveInfo) {
+private fun AppTile(info: ResolveInfo, onLongPress: () -> Unit) {
     val context = LocalContext.current
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable {
-        val launch = context.packageManager.getLaunchIntentForPackage(info.activityInfo.packageName)
-        if (launch != null) context.startActivity(launch)
-    }.padding(8.dp)) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.combinedClickable(
+        onClick = {
+            val launch = context.packageManager.getLaunchIntentForPackage(info.activityInfo.packageName)
+            if (launch != null) context.startActivity(launch)
+        },
+        onLongClick = onLongPress
+    ).padding(8.dp)) {
         val icon = info.loadIcon(context.packageManager)
         Surface(shape = RoundedCornerShape(14.dp), color = Panel, modifier = Modifier.size(52.dp)) {
             Box(contentAlignment = Alignment.Center) {
