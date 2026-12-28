@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.delay
 
 // NIR8 AI Launcher home activity; the HOME intent filter makes this a real launcher.
 class MainActivity : ComponentActivity() {
@@ -57,6 +58,15 @@ private fun LauncherScreen() {
     var showApps by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var showSettings by remember { mutableStateOf(false) }
+    var showSearch by remember { mutableStateOf(false) }
+    var webQuery by remember { mutableStateOf("") }
+    var now by remember { mutableStateOf(Date()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            now = Date()
+            delay(60_000L)
+        }
+    }
     val apps = remember(showApps) {
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         context.packageManager.queryIntentActivities(intent, 0)
@@ -81,14 +91,16 @@ private fun LauncherScreen() {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("NIR8  /  AI", color = Cyan, fontSize = 12.sp, letterSpacing = 3.sp, fontWeight = FontWeight.Bold)
-                        Text(SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(Date()),
+                        Text(SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(now),
                             color = Muted, fontSize = 13.sp)
                     }
                     IconButton(onClick = { showSettings = !showSettings }) {
                         Icon(Icons.Default.Settings, contentDescription = "Launcher settings", tint = Muted)
                     }
                 }
-                Spacer(Modifier.height(48.dp))
+                Spacer(Modifier.height(34.dp))
+                Text(SimpleDateFormat("h:mm", Locale.getDefault()).format(now), color = Color.White, fontSize = 54.sp, fontWeight = FontWeight.Light, letterSpacing = 2.sp)
+                Spacer(Modifier.height(22.dp))
                 Box(contentAlignment = Alignment.Center, modifier = Modifier.size(190.dp)) {
                     Box(Modifier.size(184.dp).background(
                         Brush.radialGradient(listOf(Color(0x4457E6F5), Color(0x11668CFF), Color.Transparent)),
@@ -136,7 +148,7 @@ private fun LauncherScreen() {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                         QuickAction("Apps", Icons.Default.Apps) { showApps = true }
                         QuickAction("ChatGPT", Icons.Default.Chat) { openChatGPT(context) }
-                        QuickAction("Search", Icons.Default.Search) { openChatGPT(context) }
+                        QuickAction("Search", Icons.Default.Search) { showSearch = true }
                     }
                 }
                 Spacer(Modifier.weight(1f))
@@ -162,6 +174,33 @@ private fun LauncherScreen() {
                         }
                     }
                 }
+            }
+            if (showSearch) {
+                AlertDialog(
+                    onDismissRequest = { showSearch = false },
+                    title = { Text("Search the web") },
+                    text = {
+                        OutlinedTextField(
+                            value = webQuery,
+                            onValueChange = { webQuery = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            placeholder = { Text("What are you looking for?") },
+                            singleLine = true
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            searchWeb(context, webQuery)
+                            showSearch = false
+                        }, enabled = webQuery.isNotBlank()) { Text("SEARCH") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showSearch = false }) { Text("CANCEL") }
+                    },
+                    containerColor = Panel,
+                    titleContentColor = Color.White,
+                    textContentColor = Muted
+                )
             }
         }
     }
@@ -197,6 +236,20 @@ private fun AppTile(info: ResolveInfo) {
         Spacer(Modifier.height(5.dp))
         Text(info.loadLabel(context.packageManager).toString(), color = Color.White, fontSize = 10.sp,
             maxLines = 2, textAlign = TextAlign.Center)
+    }
+}
+
+private fun searchWeb(context: Context, query: String) {
+    val cleaned = query.trim()
+    if (cleaned.isEmpty()) return
+    val searchIntent = Intent(Intent.ACTION_WEB_SEARCH)
+        .putExtra(android.app.SearchManager.QUERY, cleaned)
+    try {
+        context.startActivity(searchIntent)
+    } catch (_: Exception) {
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=${Uri.encode(cleaned)}"))
+        )
     }
 }
 
