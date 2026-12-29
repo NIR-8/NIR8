@@ -42,7 +42,7 @@ jobs:
           printf 'Repository: %s\\nCommit: %s\\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA" > dist/BUILD-INFO.txt
           (cd dist && zip -r ../Vault-web-build.zip .)
       - name: Upload Vault web artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Vault-web-build
           path: Vault-web-build.zip

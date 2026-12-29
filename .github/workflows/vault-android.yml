@@ -45,7 +45,7 @@ jobs:
       - name: Build APK
         run: gradle --project-dir vault-android --no-daemon :app:assembleDebug
       - name: Upload Vault APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Vault-Android-debug
           path: vault-android/app/build/outputs/apk/debug/app-debug.apk
