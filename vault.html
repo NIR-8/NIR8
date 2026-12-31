@@ -510,6 +510,12 @@ select.sel option{background:#0e0e1c}
 .calls-pane .cl-call{padding:10px 12px;margin-bottom:8px}
 .calls-pane .cl-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .calls-pane .cl-lines{margin:8px 0 0;padding-left:20px;color:var(--sub)}
+.calls-pane .muted{opacity:1;filter:brightness(1.35)}
+.cl-tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cl-tile{border:1px solid rgba(128,128,128,.3);border-radius:10px;padding:8px}
+.cl-tile span{display:block;font-size:11px;opacity:.75}
+.cl-tile b{font-size:15px}
+.cl-map{width:100%;height:260px;border:0;border-radius:10px}
 .calls-pane .cl-day{font-weight:750;color:var(--accent);margin:18px 2px 8px}
 .calls-pane .cl-badge{font-size:11px;padding:3px 8px;border-radius:20px;background:rgba(255,255,255,.08)}
 .calls-pane .cl-ok{color:var(--safe)}
@@ -1908,6 +1914,37 @@ const NIR8Backend={
   }
   const clPending = () => !!CL.st && CL.sent.some((s) => Date.now() - s.t < 30 * 60e3 && (CL.st.lc === undefined || CL.st.lc < s.t));
 
+  const track = { until: 0, timer: 0, points: [] };
+  function clMap() {
+    const box = $('clMap'), st = CL.st; if (!box) return;
+    if (!st || !Number.isFinite(st.lat) || !Number.isFinite(st.lon)) { box.textContent = 'No location yet. Tap Start tracking.'; box.dataset.k = ''; return; }
+    const lat = Number(st.lat), lon = Number(st.lon), t = Number(st.lt) || 0, k = lat.toFixed(5) + ',' + lon.toFixed(5) + ',' + t;
+    if (!track.points.some((p) => p.t === t)) { track.points.push({ t, lat, lon }); track.points = track.points.slice(-20); }
+    if (box.dataset.k === k) return;
+    box.dataset.k = k; box.textContent = '';
+    const d = 0.004, url = (a, b) => 'https://www.google.com/maps/search/?api=1&query=' + a + ',' + b;
+    box.append(h('iframe', { class: 'cl-map', title: 'Phone location', src: 'https://www.openstreetmap.org/export/embed.html?bbox=' + [lon - d, lat - d, lon + d, lat + d].join('%2C') + '&layer=mapnik&marker=' + lat + '%2C' + lon }),
+      h('div', { class: 'small' }, 'Fix from ' + new Date(t).toLocaleString() + ' · ', h('a', { href: url(lat, lon), target: '_blank', rel: 'noopener noreferrer' }, 'Open in Google Maps')),
+      h('details', { class: 'small' }, h('summary', {}, 'Location history (' + track.points.length + ')'),
+        ...track.points.slice().reverse().map((p) => h('div', {}, h('a', { href: url(p.lat, p.lon), target: '_blank', rel: 'noopener noreferrer' }, new Date(p.t).toLocaleTimeString())))));
+  }
+  function clTrack(on) {
+    clearInterval(track.timer); track.until = on ? Date.now() + 15 * 60e3 : 0;
+    if (!on) return toast('Tracking stopped.', 'ok');
+    const ping = () => {
+      if (!CL.pass || Date.now() > track.until) return clearInterval(track.timer);
+      clSend({ c: 'location_find' }, 'Sent: update location.').then(() => clRefresh(true));
+    };
+    ping(); track.timer = setInterval(ping, 60e3);
+  }
+  async function clLost() {
+    if (!confirm('Lost phone mode?\n\nSets ringer to normal, rings the phone, turns the torch on and tracks its location for 15 minutes.')) return;
+    await clSend({ c: 'ringer', mode: 'normal' }, 'Sent: ringer normal.');
+    await clSend({ c: 'ring_device' }, 'Sent: ring this phone.');
+    await clSend({ c: 'torch', on: true }, 'Sent: torch on.');
+    clTrack(true);
+  }
+
   // paints only the live part (status + log) so typed text in the controls is never lost on refresh
   function clPaint() {
     const box = $('clDyn'); if (!box) return; box.textContent = '';
@@ -1915,16 +1952,14 @@ const NIR8Backend={
     if (!st) box.append(h('div', { class: 'card muted small' }, 'No phone check-in yet. It appears a few minutes after you save the call log settings in the app.'));
     else {
       const mins = Math.max(0, Math.round((Date.now() - st.t) / 60000)), stale = mins > 20, handling = st.busy > Date.now();
-      const bits = [h('b', { class: stale ? 'cl-bad' : 'cl-ok' }, stale ? 'Phone not checking in' : 'Phone online'), ' · ' + (mins < 1 ? 'just now' : mins + ' min ago')];
-      if (st.bat >= 0) bits.push(' · Battery ' + st.bat + '%' + (st.chg ? ' (charging)' : ''));
-      if (Number.isFinite(Number(st.tempC)) && Number(st.tempC) > 0) bits.push(' · Battery temp ' + Number(st.tempC).toFixed(1) + '°C');
-      if (st.net) bits.push(' · Network: ' + st.net);
-      if (Number(st.freeGb) >= 0 && Number(st.totalGb) > 0) bits.push(' · Internal storage: ' + Number(st.freeGb).toFixed(1) + ' / ' + Number(st.totalGb).toFixed(1) + ' GB free');
-      bits.push(st.live ? ' · Instant commands on' : ' · Commands every few minutes');
-      if (st.pd) bits.push(' · Phone command check: ' + st.pd);
-      bits.push(' · ' + (handling ? 'Handling calls until ' + clTime(st.busy) : 'Normal call handling'));
-      if (st.rg === 0 || st.rg === 1 || st.rg === 2) bits.push(' · Ringer: ' + ['silent', 'vibrate', 'normal'][st.rg]);
-      if (st.off) bits.push(' · Offline mode ON');
+      const tile = (k, v, cls) => h('div', { class: 'cl-tile' }, h('span', {}, k), h('b', cls ? { class: cls } : {}, v));
+      const tiles = [
+        tile(mins < 1 ? 'Seen just now' : 'Seen ' + mins + ' min ago', stale ? 'Not checking in' : 'Online', stale ? 'cl-bad' : 'cl-ok'),
+        tile('Battery', st.bat >= 0 ? st.bat + '%' + (st.chg ? ' ⚡' : '') : '—'),
+        tile('Calls', handling ? 'Busy till ' + clTime(st.busy) : 'Ringing normally'),
+        tile('Ringer', ['Silent', 'Vibrate', 'Normal'][st.rg] || '—'),
+        tile('Network', st.off ? 'Offline mode' : st.net || '—'),
+        tile('Free storage', Number(st.freeGb) >= 0 ? Math.round(st.freeGb) + ' GB' : '—')];
       const warn = [];
       if (stale) warn.push('No check-in for ' + mins + ' min. The phone may be off, offline, or the app was stopped.');
       if (!st.on) warn.push('Pickup is switched OFF in the app.');
@@ -1932,7 +1967,7 @@ const NIR8Backend={
       if (st.q > 0) warn.push(st.q + ' log entries waiting to upload.');
       if (Number(st.bat) >= 0 && Number(st.bat) <= 15 && !st.chg) warn.push('Phone battery is critically low. Consider charging it before relying on remote controls.');
       if (st.net === 'Offline' && !st.off) warn.push('Android reports no active network connection; remote commands cannot arrive until connectivity returns.');
-      box.append(h('div', { class: 'card small' }, bits, ...warn.map((w) => h('div', { class: 'cl-bad' }, w))));
+      box.append(h('div', { class: 'card small' }, h('div', { class: 'cl-tiles' }, tiles), ...warn.map((w) => h('div', { class: 'cl-bad' }, w))));
     }
     if (CL.sent.length) {
       const lc = st ? st.lc : undefined;
@@ -1947,13 +1982,21 @@ const NIR8Backend={
           return h('div', {}, clTime(s.t) + ' · ' + s.label + ' · ' + tag);
         })));
     }
-    const history = Array.isArray(st?.cmdHistory) ? st.cmdHistory.slice().reverse().slice(0,12) : [];
-    if (history.length) box.append(h('div',{class:'card small'},h('b',{},'Recent phone command results'),
-      ...history.map(x=>h('div',{},clTime(Number(x.t)||0)+' · '+String(x.message||'Command processed')))));
-    const cards = clGroup(CL.rows), today = cards.filter((c) => c.call && clDay(c.t) === 'Today');
+    const groups = [];
+    for (const x of (Array.isArray(st?.cmdHistory) ? st.cmdHistory.slice().reverse() : [])) {
+      const m = String(x.message || 'Command processed'), last = groups[groups.length - 1];
+      if (last && last.m === m) last.n++; else groups.push({ m, t: Number(x.t) || 0, n: 1 });
+    }
+    if (groups.length) box.append(h('details', { class: 'card small' }, h('summary', {}, 'Recent command results'),
+      ...groups.slice(0, 6).map((g) => h('div', {}, new Date(g.t).toLocaleDateString([], { day: 'numeric', month: 'short' }) + ', ' + clTime(g.t) + ' · ' + g.m + (g.n > 1 ? ' ×' + g.n : '')))));
+    const isDiag = (c) => !c.call && /sync (failed|deferred)|command check failed|could not decrypt|claim failed/i.test(c.title);
+    const all = clGroup(CL.rows), errors = all.filter(isDiag);
+    const cards = all.filter((c) => !isDiag(c)), today = cards.filter((c) => c.call && clDay(c.t) === 'Today');
     const count = (re) => today.filter((c) => re.test((c.title + ' ' + c.lines.join(' ')).toLowerCase())).length;
     box.append(h('div', { class: 'row gap wrap', style: 'margin-bottom:6px' },
       [['Calls today', today.length], ['Answered', count(/answered/)], ['Declined', count(/declined/)], ['Texted', count(/texted|asked who/)]].map(([t, n]) => h('span', { class: 'chip ok' }, t + ': ' + n))));
+    if (errors.length) box.append(h('details', { class: 'card small' }, h('summary', {}, 'Diagnostics (' + errors.length + ')'),
+      ...errors.slice(-10).reverse().map((c) => h('div', {}, clDayHead(c.t) + ' ' + clTime(c.t) + ' · ' + c.title))));
     if (!cards.length) { box.append(h('div', { class: 'muted', style: 'text-align:center;padding:22px 0' }, 'No calls yet.')); return; }
     const q = CL.q.trim().toLowerCase();
     const shown = cards.filter((c) => (!q || (c.title + ' ' + c.lines.join(' ')).toLowerCase().includes(q)) && (!CL.f || (c.call && clOutcome(c.lines.join(' '))[0] === CL.f)));
@@ -2003,7 +2046,7 @@ const NIR8Backend={
   }
 
   function clStartLive() {
-    clWatch(); clearInterval(CL.timer); CL.timer = setInterval(() => { if (!(CL.pass && S.tab === 'calls' && !document.hidden)) return; if (!CL.live && (clPending() || ++CL.tick % 3 === 0)) clRefresh(true); else if (CL.live) clPaint(); }, 20000);
+    clWatch(); clearInterval(CL.timer); CL.timer = setInterval(() => { if (!(CL.pass && S.tab === 'calls' && !document.hidden)) return; if (!CL.live && (clPending() || ++CL.tick % 3 === 0)) clRefresh(true); else if (CL.live) clPaint(); clMap(); }, 20000);
   }
   function renderCalls(root) {
     if (!CL.pass) {
@@ -2050,6 +2093,7 @@ const NIR8Backend={
     const mapHref = hasLocationFix
       ? 'https://www.google.com/maps?q=' + encodeURIComponent(deviceStatus.lat + ',' + deviceStatus.lon)
       : '';
+    const scheduleMsg = h('textarea',{rows:'2',maxlength:'300',placeholder:'Text callers get during this shift. Empty = default message.'});
     const scheduleSelect = h('select', { class: 'field', style: 'max-width:220px' },
       [[1,'Sleeping'],[2,'Shift A'],[3,'Shift B'],[4,'Shift C'],[5,'Custom']].map(([v,label]) => h('option',{value:String(v)},label)));
     scheduleSelect.value = '1';
@@ -2068,6 +2112,7 @@ const NIR8Backend={
       if (cfg) {
         scheduleStart.value = minuteText(cfg.start);
         scheduleEnd.value = minuteText(cfg.end);
+        scheduleMsg.value = String(cfg.msg||'');
         scheduleDays.forEach((d,i) => { d.input.checked = (Number(cfg.days||0) & (1<<i)) !== 0; });
       }
     };
@@ -2079,15 +2124,22 @@ const NIR8Backend={
       h('div',{class:'row gap wrap mt'},scheduleSelect),
       h('div',{class:'row gap wrap mt'},scheduleDays.map(d=>d.node)),
       h('div',{class:'row gap wrap mt'},h('label',{class:'field'},'Start time',scheduleStart),h('label',{class:'field'},'End time',scheduleEnd)),
+      h('label',{class:'field'},'SMS for this shift',scheduleMsg),
       h('button',{class:'btn primary mt',type:'button',disabled:!CL.st||CL.st.off,onclick:()=>{
         const parseTime = value => { const m=/^(\d{2}):(\d{2})$/.exec(value||''); return m ? Number(m[1])*60+Number(m[2]) : -1; };
         const days = scheduleDays.reduce((sum,d,i)=>sum+(d.input.checked?(1<<i):0),0);
         const start = parseTime(scheduleStart.value), end = parseTime(scheduleEnd.value), index = Number(scheduleSelect.value);
         if (!days) return toast('Choose at least one active day.','bad');
         if (start<0||end<0||start===end) return toast('Choose a valid, non-empty time range.','bad');
-        clSend({c:'schedule_config',i:index,days,start,end},'Sent: update '+scheduleSelect.options[scheduleSelect.selectedIndex].text+' schedule.');
+        clSend({c:'schedule_config',i:index,days,start,end,msg:scheduleMsg.value.trim()},'Sent: update '+scheduleSelect.options[scheduleSelect.selectedIndex].text+' schedule.');
       }},'Save shift to phone'));
     root.append(
+      h('div', { class: 'card' }, h('b', {}, 'Live location'),
+        h('div', { class: 'row gap wrap mt' },
+          h('button', { class: 'btn primary', type: 'button', onclick: () => clTrack(true) }, 'Start tracking'),
+          h('button', { class: 'btn', type: 'button', onclick: () => clTrack(false) }, 'Stop'),
+          h('button', { class: 'btn danger', type: 'button', onclick: clLost }, 'Lost phone')),
+        h('div', { id: 'clMap', class: 'small mt' })),
       h('div', { class: 'row gap wrap', style: 'margin-bottom:12px' },
         h('b', {}, 'Calls'), h('span', { class: 'muted small', id: 'clStatus' }, CL.live ? 'Live' : 'Updated ' + clTime(Date.now())), h('span', { class: 'sp' }),
         h('button', { class: 'btn tiny', type: 'button', onclick: () => clRefresh(false) }, 'Refresh'),
@@ -2161,7 +2213,7 @@ const NIR8Backend={
         if (!CL.ids.length || !confirm('Delete all ' + CL.ids.length + ' log entries? This cannot be undone.')) return;
         try { await NIR8Backend.callsDelete(CL.ids); await clRefresh(false); } catch { toast('Delete failed.', 'bad'); }
       } }, 'Delete all logs')));
-    clPaint(); clSmsPaint();
+    clPaint(); clSmsPaint(); clMap();
   }
 
 // ── CONSOLIDATED PICKUP CALLS ──────────────────────────────
